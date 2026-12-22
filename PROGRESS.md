@@ -51,7 +51,8 @@ Updated: 2026-12-22
 
 - Added optional `dream_benchmark` target, disabled by default through `DREAM_BUILD_BENCHMARKS=OFF`.
 - Benchmark creates a deterministic rectangular grid with four origins and four shelters; it reports network construction time, solver time, demand served, allocation count, and person-minutes.
-- GitHub Actions configures the optional target and runs a 12-by-12 synthetic-grid smoke benchmark. This is a CI smoke test, not a performance SLA or representative production-scale benchmark.
+- GitHub Actions configures the optional target and runs 12-by-12 and 40-by-40 synthetic-grid smoke/scaling benchmarks. This is a CI reproducibility check, not a performance SLA or representative production-scale benchmark.
+- The main-merge 12-by-12 run recorded 426 microseconds for network construction and 515 microseconds for optimization on that runner; timing is environment-specific and should not be treated as a guarantee.
 - Larger benchmark measurements remain a domain and environment-specific follow-up.
 
 ## Environment limitation

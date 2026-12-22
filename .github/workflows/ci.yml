@@ -33,8 +33,10 @@ jobs:
           ./build/dream --help
           ./build/dream --scenario examples/demo.dream
 
-      - name: Smoke test synthetic-grid benchmark
-        run: ./build/dream_benchmark 12 12
+      - name: Smoke test synthetic-grid benchmarks
+        run: |
+          ./build/dream_benchmark 12 12
+          ./build/dream_benchmark 40 40
 
       - name: Check Python launcher syntax
         run: python3 -m py_compile main.py
