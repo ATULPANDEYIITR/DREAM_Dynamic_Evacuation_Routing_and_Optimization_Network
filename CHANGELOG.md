@@ -4,6 +4,8 @@ All notable project changes are recorded here.
 
 ## [1.0.0] - 2026-12-22
 
+Initial functional release. The main-branch release workflow publishes the backup-before-agent tag at the original scaffold commit and the v1.0.0 GitHub release tag after CI passes.
+
 ### Added
 
 - Capacity-aware evacuation route planning across origins, intersections, and shelters.
