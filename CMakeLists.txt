@@ -7,7 +7,7 @@ include(CTest)
 add_library(dream_core
     src/evacuation.cpp
 )
-target_include_directories(dream_core PUBLIC "\${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_include_directories(dream_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_features(dream_core PUBLIC cxx_std_17)
 
 if(MSVC)
@@ -18,7 +18,7 @@ endif()
 
 add_executable(dream main.cpp)
 target_link_libraries(dream PRIVATE dream_core)
-target_compile_definitions(dream PRIVATE DREAM_VERSION="\${PROJECT_VERSION}")
+target_compile_definitions(dream PRIVATE DREAM_VERSION="${PROJECT_VERSION}")
 
 if(BUILD_TESTING)
     add_executable(dream_tests tests/test_evacuation.cpp)
