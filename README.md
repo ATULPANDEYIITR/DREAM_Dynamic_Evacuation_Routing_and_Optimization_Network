@@ -1,12 +1,13 @@
 # DREAM: Dynamic Evacuation Routing and Optimization Network
 
-DREAM is a C++17 command-line planning tool for capacity-aware evacuation routing. It models origins, road intersections, shelters, road travel times, road throughput limits, closures, and congestion. Its min-cost maximum-flow solver first maximizes the number of people evacuated, then minimizes total person-minutes, and reports demand that cannot be assigned with the available network capacity.
+DREAM v1.1.0 is a C++17 command-line planning tool for capacity-aware evacuation routing. It models origins, road intersections, shelters, road travel times, road throughput limits, closures, and congestion. Its min-cost maximum-flow solver first maximizes the number of people evacuated, then minimizes total person-minutes, and reports demand that cannot be assigned with the available network capacity.
 
 > **Operational safety:** DREAM is a planning and demonstration tool, not a certified emergency-management system. Its flow solution is globally optimal only for the static mathematical model described below. It does not model time windows, live traffic updates during a run, hazard spread, vehicle fleets, turn restrictions, or population-specific needs. Do not use its output as the sole basis for a real evacuation, dispatch, road closure, or life-safety decision. Real deployments require validated local data, independent verification, specialist review, fail-safe procedures, and exercises with the responsible authorities.
 
 ## Features
 
 - Min-cost maximum-flow optimization: maximize evacuated people, then minimize total person-minutes.
+- Version reported by `dream --version` and set centrally through the CMake project version.
 - Capacity-aware routing over an undirected road network.
 - Congestion-adjusted travel-time costs included in the global flow objective.
 - Runtime road closures and reopenings without editing the scenario file.

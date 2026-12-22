@@ -20,6 +20,8 @@ Updated: 2026-12-22
 ## Current release milestone
 
 - The `v1.1.0` changelog entry is prepared.
+- CMake project version and executable version are synchronized at `1.1.0`.
+- The release CI smoke check asserts the executable prints exactly `DREAM 1.1.0`.
 - The GitHub Actions release workflow now derives the version tag from a commit message of the form `release: publish DREAM vX.Y.Z`.
 - The release workflow only publishes after the main-branch build-and-test job succeeds. Existing tags are checked and never moved.
 - Next: create the `release: publish DREAM v1.1.0` commit, verify CI, and confirm the v1.1.0 tag and GitHub release.

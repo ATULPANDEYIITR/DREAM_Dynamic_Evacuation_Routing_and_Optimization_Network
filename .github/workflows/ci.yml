@@ -29,7 +29,7 @@ jobs:
 
       - name: Smoke test command-line interface
         run: |
-          ./build/dream --version
+          test "$(./build/dream --version)" = "DREAM 1.1.0"
           ./build/dream --help
           ./build/dream --scenario examples/demo.dream
 

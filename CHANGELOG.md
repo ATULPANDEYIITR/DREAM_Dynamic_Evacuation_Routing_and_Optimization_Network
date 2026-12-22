@@ -10,6 +10,7 @@ All notable project changes are recorded here.
 - Shared-capacity road gadgets so traffic in opposite directions consumes the same road capacity.
 - Flow decomposition into deterministic origin-to-shelter route allocations and unserved-demand reporting.
 - Regression coverage for reassignment, global throughput, bidirectional road capacity, and minimum total travel cost.
+- Synchronized CMake and executable version reporting to `1.1.0`, with a CI version assertion.
 
 ## [1.0.0] - 2026-12-22
 
