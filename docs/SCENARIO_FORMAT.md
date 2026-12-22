@@ -34,7 +34,7 @@ EDGE <from_id> <to_id> <travel_minutes> <capacity_people> <status> <congestion_f
 - `travel_minutes`: finite number greater than zero.
 - `capacity_people`: positive integer, representing the maximum people that can use this road during one planning run.
 - `status`: `OPEN` or `CLOSED`.
-- `congestion_factor`: finite number greater than or equal to `1.0`; it multiplies base travel time.
+- `congestion_factor`: finite number greater than or equal to `1.0`; it multiplies base travel time. The effective travel time must remain representable as a finite number.
 
 Roads are undirected. A pair of nodes can have only one road. The file must not repeat an edge in reverse order.
 
@@ -47,6 +47,6 @@ EDGE J1 S1 7.5 80 CLOSED 1.4
 
 ## Validation
 
-The parser rejects duplicate IDs, missing endpoints, duplicate or self-loop roads, invalid node-type quantities, non-positive or non-finite travel times, non-positive capacities, invalid statuses, congestion factors below `1.0`, unknown record types, and trailing fields. Errors identify the source path and line number when they occur in a record.
+The parser rejects unquoted or empty node display names, duplicate IDs, missing endpoints, duplicate or self-loop roads, invalid node-type quantities, non-positive or non-finite travel times, non-positive capacities, invalid statuses, congestion factors below `1.0`, effective travel-time overflow, unknown record types, and trailing fields. Errors identify the source path and line number when they occur in a record.
 
 All capacities are planning-run totals. They are not hourly rates. The application assumes roads are bidirectional and that the input network accurately represents the current operating conditions.

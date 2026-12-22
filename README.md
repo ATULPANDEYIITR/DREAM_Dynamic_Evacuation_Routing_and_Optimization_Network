@@ -113,7 +113,7 @@ EDGE O1 J1 8.0 100 OPEN 1.0
 EDGE J1 S1 7.0 100 OPEN 1.0
 ```
 
-`NODE` fields are `id`, quoted display name, type, origin demand, and shelter capacity. `EDGE` fields are endpoint IDs, base travel time in minutes, throughput capacity in people per planning run, status (`OPEN` or `CLOSED`), and congestion multiplier. Origin demand and shelter capacity must be positive for their respective node types; unused fields must be zero.
+`NODE` fields are `id`, quoted display name, type, origin demand, and shelter capacity. `EDGE` fields are endpoint IDs, base travel time in minutes, throughput capacity in people per planning run, status (`OPEN` or `CLOSED`), and congestion multiplier. Origin demand and shelter capacity must be positive for their respective node types; unused fields must be zero. Node display names must be enclosed in double quotes, and effective road travel times must remain finite.
 
 ## Configuration and environment
 

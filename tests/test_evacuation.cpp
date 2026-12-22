@@ -3,6 +3,7 @@
 #include <cmath>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -133,6 +134,29 @@ void test_scenario_parser_and_dynamic_overrides() {
           "parser should preserve road travel times");
 }
 
+void test_numeric_overflow_is_rejected() {
+    dream::Network network;
+    network.addNode({"O", "Origin", dream::NodeType::Origin, 1, 0});
+    network.addNode({"S", "Shelter", dream::NodeType::Shelter, 0, 1});
+    expectThrows([&network]() {
+        network.addRoad({"O", "S", std::numeric_limits<double>::max(), 1, true, 2.0});
+    }, "overflows");
+
+    network.addRoad({"O", "S", 2.0, 1, true, 1.0});
+    expectThrows([&network]() {
+        network.setCongestion("O", "S", std::numeric_limits<double>::max());
+    }, "overflows");
+}
+
+void test_unquoted_node_names_are_rejected() {
+    expectThrows([]() {
+        std::istringstream input(
+            "NODE O NorthWard ORIGIN 1 0\n"
+            "NODE S \"Shelter\" SHELTER 0 1\n");
+        (void)dream::loadScenario(input, "unquoted-name.dream");
+    }, "must be enclosed in double quotes");
+}
+
 void test_invalid_scenarios_are_rejected() {
     expectThrows([]() {
         std::istringstream input("NODE O \"Origin\" ORIGIN 0 0\nNODE S \"Shelter\" SHELTER 0 1\n");
@@ -185,6 +209,8 @@ int main() {
     run("shelter capacity", test_shelter_capacity_is_not_exceeded);
     run("unreachable demand", test_unreachable_demand_is_reported);
     run("scenario parser and overrides", test_scenario_parser_and_dynamic_overrides);
+    run("numeric overflow rejection", test_numeric_overflow_is_rejected);
+    run("quoted node-name validation", test_unquoted_node_names_are_rejected);
     run("invalid scenario rejection", test_invalid_scenarios_are_rejected);
 
     if (failures != 0) {

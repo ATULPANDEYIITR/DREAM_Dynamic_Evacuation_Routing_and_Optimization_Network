@@ -173,6 +173,9 @@ void Network::addRoad(const Road& road) {
     if (!std::isfinite(road.congestion_factor) || road.congestion_factor < 1.0) {
         throw std::invalid_argument("congestion factor must be finite and at least 1.0");
     }
+    if (road.travel_minutes > std::numeric_limits<double>::max() / road.congestion_factor) {
+        throw std::invalid_argument("effective road travel time overflows the supported numeric range");
+    }
 
     const auto key = canonicalRoadKey(road.from, road.to);
     if (road_index_.count(key) != 0U) {
@@ -233,7 +236,11 @@ void Network::setCongestion(const std::string& from, const std::string& to, doub
     if (!std::isfinite(factor) || factor < 1.0) {
         throw std::invalid_argument("congestion factor must be finite and at least 1.0");
     }
-    roads_.at(findRoad(from, to)).congestion_factor = factor;
+    Road& road = roads_.at(findRoad(from, to));
+    if (road.travel_minutes > std::numeric_limits<double>::max() / factor) {
+        throw std::invalid_argument("effective road travel time overflows the supported numeric range");
+    }
+    road.congestion_factor = factor;
 }
 
 EvacuationResult Network::planEvacuation() const {
@@ -359,7 +366,14 @@ Network loadScenario(std::istream& input, const std::string& source_name) {
             if (record_type == "NODE") {
                 Node node;
                 std::string type;
-                if (!(parser >> node.id >> std::quoted(node.name) >> type >> node.demand >> node.shelter_capacity)) {
+                if (!(parser >> node.id)) {
+                    throw std::invalid_argument("expected: NODE id \"name\" TYPE demand shelter_capacity");
+                }
+                parser >> std::ws;
+                if (parser.peek() != '"') {
+                    throw std::invalid_argument("node display name must be enclosed in double quotes");
+                }
+                if (!(parser >> std::quoted(node.name) >> type >> node.demand >> node.shelter_capacity)) {
                     throw std::invalid_argument("expected: NODE id \"name\" TYPE demand shelter_capacity");
                 }
                 std::string extra;
