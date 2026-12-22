@@ -2,41 +2,42 @@
 
 Updated: 2026-12-22
 
-## Completed before this milestone
+## Completed
 
-- Replaced the original initialization-only scaffold with the C++17 evacuation routing application.
-- Added scenario validation, congestion and road closure updates, road and shelter capacities, CMake/CTest, sample data, documentation, and GitHub Actions.
-- Published DREAM v1.0.0 and verified the `backup-before-agent` tag, `v1.0.0` tag, and GitHub release.
-- Verified ten regression test groups with GitHub Actions on the v1.0.0 release.
+- Verified the original backup branch and `backup-before-agent` tag point to the scaffold commit `7bbc1e8c06c5fd7ba2d1b22e19a036406041a069`.
+- Published and verified DREAM v1.0.0 at tag `v1.0.0`.
+- Replaced the greedy route-by-route planner with min-cost maximum flow using successive shortest augmenting paths and Johnson potentials.
+- The optimizer maximizes total evacuated demand first, then minimizes total person-minutes among maximum-flow solutions.
+- Modelled each undirected road with one central capacity arc shared by traffic entering from either endpoint.
+- Decomposed the final integral flow into origin-to-shelter allocations and per-origin unserved demand.
+- Added regression tests for reassignment to increase throughput, shared road-gate capacity when reversing flow, and minimum total person-minutes.
+- Updated README, scenario format guide, plan, changelog, CLI planning note, and release workflow.
+- Merged PR #1: https://github.com/ATULPANDEYIITR/DREAM_Dynamic_Evacuation_Routing_and_Optimization_Network/pull/1
+- Merge commit: `e398d04144f685343d3a1cfcbbc983355ae18984`.
+- Verified GitHub Actions PR head `16e37670b294973046374dec4678d90b5da8a872` passed configure, build, CTest, CLI smoke tests, and Python syntax.
+- Verified the merged `main` commit passed GitHub Actions run `51091001781`.
 
-## Current milestone: global min-cost maximum flow
+## Current release milestone
 
-- Created branch `feat/global-min-cost-flow` from main commit `36bebd37f69a29df60b2ccb4b9afe7a5fed1ac1d`.
-- Replaced the greedy planner with a residual min-cost maximum-flow model using successive shortest augmenting paths and Johnson potentials.
-- Represented every undirected road with one central capacity arc so opposing directions share the same throughput.
-- Added flow decomposition into origin-to-shelter allocations and per-origin unserved demand.
-- Added three regression test groups for global reassignment, shared capacity in opposite directions, and minimum total person-minutes.
-- Updated README, architecture notes, changelog, and implementation plan to describe the new objective and assumptions.
+- The `v1.1.0` changelog entry is prepared.
+- The GitHub Actions release workflow now derives the version tag from a commit message of the form `release: publish DREAM vX.Y.Z`.
+- The release workflow only publishes after the main-branch build-and-test job succeeds. Existing tags are checked and never moved.
+- Next: create the `release: publish DREAM v1.1.0` commit, verify CI, and confirm the v1.1.0 tag and GitHub release.
 
-## Verification status
+## Model scope and assumptions
 
-- Changes are on the feature branch and awaiting pull-request CI verification.
-- Do not merge or tag v1.1.0 until the branch configure, compile, CTest, and CLI smoke checks pass.
-- Previous v1.0.0 release remains available and unchanged.
+- Road and shelter capacities are integer totals per planning run, not hourly rates.
+- The optimizer is globally optimal for the encoded static single-commodity flow model: maximum evacuated people, then minimum person-minutes.
+- An undirected road has one shared capacity gate; the same capacity is not independently granted to each direction.
+- It is not a time-expanded traffic model and does not include hazard propagation, vehicle fleets, turn restrictions, dynamic live feeds, or population-specific priorities.
+- DREAM is not a certified emergency-response system; scenario data and plans require independent domain validation before operational use.
 
-## Model scope and decisions
+## Outstanding work
 
-- Objective order: maximize total evacuated people, then minimize total person-minutes among maximum-flow solutions.
-- Road capacities are shared across both directions and measured in people per planning run.
-- Shelter capacities and origin demand remain integral people counts.
-- Road cost is `travel_minutes × congestion_factor`; the model is static for one planning run.
-- The solver is optimal only for the encoded static network model. It is not a time-expanded model and is not a certified emergency-response system.
-- No live traffic feed, hazard propagation, fleet scheduling, turn restrictions, or demographic priority model is claimed.
+- Publish and verify GitHub release `v1.1.0`.
+- Performance benchmark and scalability assessment on representative larger networks.
+- Future domain-led enhancements: time-expanded routing, hazard-aware edge availability, data ingestion, and operational validation.
 
-## Remaining work
+## Environment limitation
 
-- Run PR CI and resolve any compiler or test failures.
-- Review the final diff and validate route decomposition, residual rerouting, and shared road capacities.
-- Merge only after successful checks.
-- Publish v1.1.0 through the CI-gated release workflow and verify the tag and GitHub release.
-- Future domain work: time-expanded networks, hazard-aware edge availability, demand priorities, robust data ingestion, and independent operational validation.
+- A literal local clone is still unavailable from this execution environment because outbound DNS resolution for `github.com` is blocked. GitHub Actions checked out the PR and main merge revisions in fresh runners and built and tested them successfully.

@@ -16,7 +16,7 @@ Build a C++17 command-line evacuation planner that assigns origin demand to shel
 - [x] Enforce undirected road capacity as one shared constraint across both travel directions.
 - [x] Add regression tests proving global reassignment, shared bidirectional capacity, and minimum total person-minutes.
 - [x] Reject malformed scenarios and invalid dynamic updates with actionable errors.
-- [x] Add unit tests for core routing, capacity, parser, and failure cases.
+- [x] Add unit tests for core routing, capacity, parser, failure cases, and min-cost maximum-flow optimality.
 - [x] Provide a sample scenario and complete setup, usage, configuration, architecture, and troubleshooting documentation.
 - [x] Add reproducible CMake/CTest GitHub Actions CI.
 - [x] Keep build output, local environment files, and Python caches out of version control.
@@ -25,10 +25,10 @@ Build a C++17 command-line evacuation planner that assigns origin demand to shel
 
 ## Prioritized milestones
 
-1. **Core engine:** validated network model, scenario parser, validated scenario graph, residual capacities, min-cost maximum flow with shared undirected road capacities. Complete.
+1. **Core engine:** validated network model, scenario parser, residual capacities, min-cost maximum flow with shared undirected road capacities. Complete.
 2. **Verification:** CTest coverage, CLI smoke tests, compiler warnings, and sample scenario execution. Complete.
 3. **Delivery:** CMake build, GitHub Actions CI, user documentation, change log, progress tracking, and clean ignore rules. Complete.
-4. **Release readiness:** create and verify backup and v1.0.0 tags; publish the GitHub release after successful CI. Complete.
+4. **Release readiness:** v1.0.0 backup and release tags are verified. v1.1.0 release is pending the release commit and CI-gated tagging workflow.
 
 ## Engineering decisions
 
