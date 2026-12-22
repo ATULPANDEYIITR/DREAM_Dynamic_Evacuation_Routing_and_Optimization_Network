@@ -4,6 +4,8 @@ All notable project changes are recorded here.
 
 ## [1.1.0] - 2026-12-22
 
+Released as [DREAM v1.1.0](https://github.com/ATULPANDEYIITR/DREAM_Dynamic_Evacuation_Routing_and_Optimization_Network/releases/tag/v1.1.0) after the main-branch build, tests, version check, and CI-gated tag/release workflow passed.
+
 ### Added
 
 - Global min-cost maximum-flow evacuation optimization. The engine maximizes the number of people evacuated, then minimizes total person-minutes.
