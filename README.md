@@ -82,7 +82,7 @@ cmake --build build-bench --config Release --target dream_benchmark
 .\\build-bench\\Release\\dream_benchmark.exe 20 20
 ```
 
-Dimensions must be between 5 and 80. The output reports node and road counts, requested and evacuated people, route allocations, network build time, optimization time, and total person-minutes. Use identical hardware, compiler, build type, and dimensions when comparing changes. This benchmark is a reproducibility aid, not a service-level target or a substitute for testing representative local networks.
+Dimensions must be between 5 and 80. CI runs both 12-by-12 and 40-by-40 grids as smoke/scaling checks. The output reports node and road counts, requested and evacuated people, route allocations, network build time, optimization time, and total person-minutes. Use identical hardware, compiler, build type, and dimensions when comparing changes. This benchmark is a reproducibility aid, not a service-level target or a substitute for testing representative local networks.
 
 
 ## Run
