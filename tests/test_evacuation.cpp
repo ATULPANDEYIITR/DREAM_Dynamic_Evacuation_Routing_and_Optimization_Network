@@ -163,27 +163,23 @@ void test_global_flow_reroutes_to_maximize_evacuation() {
 }
 
 void test_undirected_road_capacity_is_shared_across_directions() {
-    dream::detail::MinCostFlow flow(8);
-    constexpr std::size_t source = 0;
-    constexpr std::size_t left = 1;
-    constexpr std::size_t right = 2;
-    constexpr std::size_t road_in = 3;
-    constexpr std::size_t road_out = 4;
-    constexpr std::size_t sink_left = 5;
-    constexpr std::size_t sink_right = 6;
-    constexpr std::size_t sink = 7;
+    dream::detail::MinCostFlow flow(6);
+    constexpr std::size_t left = 0;
+    constexpr std::size_t right = 1;
+    constexpr std::size_t sink_from_left = 2;
+    constexpr std::size_t sink_from_right = 3;
+    constexpr std::size_t road_in = 4;
+    constexpr std::size_t road_out = 5;
 
-    flow.addEdge(source, left, 3, 0.0L);
-    flow.addEdge(source, right, 3, 0.0L);
-    flow.addUndirectedCapacityEdge(left, right, road_in, road_out, 3, 1.0L);
-    flow.addEdge(right, sink_left, 3, 0.0L);
-    flow.addEdge(left, sink_right, 3, 0.0L);
-    flow.addEdge(sink_left, sink, 3, 0.0L);
-    flow.addEdge(sink_right, sink, 3, 0.0L);
+    flow.addUndirectedCapacityEdge(left, right, road_in, road_out, 3, 0.0L);
+    flow.addEdge(right, sink_from_left, 3, 0.0L);
+    flow.addEdge(left, sink_from_right, 3, 0.0L);
 
-    const auto result = flow.sendMaximumFlow(source, sink, 6);
-    check(result.amount == 3,
-          "opposing flows must share one undirected road capacity instead of using two directional capacities");
+    const auto left_to_right = flow.sendMaximumFlow(left, sink_from_left, 3);
+    const auto right_to_left = flow.sendMaximumFlow(right, sink_from_right, 3);
+    check(left_to_right.amount == 3, "the first direction should use the available road capacity");
+    check(right_to_left.amount == 0,
+          "the opposite direction must see the same exhausted undirected road capacity");
 }
 void test_optimizer_minimizes_total_travel_cost_after_maximizing_flow() {
     dream::Network network;
