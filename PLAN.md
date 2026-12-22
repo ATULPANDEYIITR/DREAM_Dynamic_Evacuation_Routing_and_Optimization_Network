@@ -25,7 +25,7 @@ Build a C++17 command-line evacuation planner that assigns origin demand to shel
 
 ## Prioritized milestones
 
-1. **Core engine:** validated network model, scenario parser, Dijkstra routing, residual capacities, min-cost maximum flow with shared undirected road capacities. Complete.
+1. **Core engine:** validated network model, scenario parser, validated scenario graph, residual capacities, min-cost maximum flow with shared undirected road capacities. Complete.
 2. **Verification:** CTest coverage, CLI smoke tests, compiler warnings, and sample scenario execution. Complete.
 3. **Delivery:** CMake build, GitHub Actions CI, user documentation, change log, progress tracking, and clean ignore rules. Complete.
 4. **Release readiness:** create and verify backup and v1.0.0 tags; publish the GitHub release after successful CI. Complete.

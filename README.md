@@ -8,7 +8,7 @@ DREAM is a C++17 command-line planning tool for capacity-aware evacuation routin
 
 - Min-cost maximum-flow optimization: maximize evacuated people, then minimize total person-minutes.
 - Capacity-aware routing over an undirected road network.
-- Shortest-path travel costs adjusted by per-road congestion multipliers.
+- Congestion-adjusted travel-time costs included in the global flow objective.
 - Runtime road closures and reopenings without editing the scenario file.
 - Origin demand, shelter capacity, and shared road throughput constraints.
 - Deterministic allocation order and explicit reporting of unserved demand.
@@ -132,7 +132,7 @@ DREAM has no environment-based configuration. The network is supplied through th
 
 ### Planning method and assumptions
 
-For each planning run, DREAM builds a min-cost maximum-flow network. A super-source connects to origins with their demand capacities, shelters connect to a super-sink with their shelter capacities, and each undirected road is represented by an entry node, an exit node, and one central capacity arc. The central arc ensures traffic in both directions shares the same road capacity. Its cost is the road's congestion-adjusted travel time. The solver uses successive shortest augmenting paths with Johnson potentials and residual reverse arcs, so later augmentations can revise earlier assignments. It stops when no additional evacuation flow is feasible or all origin demand is served. The final integral flow is decomposed into origin-to-shelter route allocations.
+For each planning run, DREAM builds a min-cost maximum-flow network. A super-source connects to origins with their demand capacities, shelters connect to a super-sink with their shelter capacities, and each undirected road is represented by an entry node, an exit node, and one central capacity arc. The central arc ensures traffic in both directions shares the same road capacity. Its cost is the road's congestion-adjusted travel time. The solver uses successive shortest augmenting paths with Johnson potentials and residual reverse arcs, so later augmentations can revise earlier assignments. It stops when no additional evacuation flow is feasible or all origin demand is served. The final integral flow is decomposed into origin-to-shelter route allocations. Successive shortest augmenting paths can require multiple shortest-path searches; very large or rapidly changing networks should be benchmarked with representative data before operational use.
 
 For the static model supplied in a scenario, the solver first finds a maximum feasible evacuation flow and then a minimum-cost solution among flows of that maximum size. The cost is total person-minutes (people multiplied by their route travel minutes), and each road's capacity is shared across both directions. This optimality claim applies only to that model and its input data. The application does not model time-expanded traffic, turn restrictions, vehicle fleets, population vulnerability, hazard spread, uncertainty, or live sensor feeds. Road and shelter capacities are totals for one planning run, not rates per hour. Refresh the scenario and updates before each new run.
 
