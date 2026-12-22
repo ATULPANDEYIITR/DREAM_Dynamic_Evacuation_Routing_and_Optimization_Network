@@ -51,9 +51,12 @@ Updated: 2026-12-22
 
 - Added optional `dream_benchmark` target, disabled by default through `DREAM_BUILD_BENCHMARKS=OFF`.
 - Benchmark creates a deterministic rectangular grid with four origins and four shelters; it reports network construction time, solver time, demand served, allocation count, and person-minutes.
-- GitHub Actions configures the optional target and runs 12-by-12 and 40-by-40 synthetic-grid smoke/scaling benchmarks. This is a CI reproducibility check, not a performance SLA or representative production-scale benchmark.
-- The main-merge 12-by-12 run recorded 426 microseconds for network construction and 515 microseconds for optimization on that runner; timing is environment-specific and should not be treated as a guarantee.
-- Larger benchmark measurements remain a domain and environment-specific follow-up.
+- Merged PR #2 (benchmark harness): https://github.com/ATULPANDEYIITR/DREAM_Dynamic_Evacuation_Routing_and_Optimization_Network/pull/2; merge commit `48b8217d3bce159634b39155c2f475d6cf87210f`.
+- Merged PR #3 (12-by-12 and 40-by-40 CI scaling checks): https://github.com/ATULPANDEYIITR/DREAM_Dynamic_Evacuation_Routing_and_Optimization_Network/pull/3; merge commit `2dbbe760eb3746827f6a4520e66fa3847db143d4`.
+- PR #3 CI run `51093754228` and main merge CI run `51093992741` passed configure, compile, unit tests, CLI, both benchmark sizes, and Python syntax.
+- Main merge run measurements: 12-by-12 (144 nodes, 264 roads) built in 467 us and optimized in 571 us; 40-by-40 (1,600 nodes, 3,120 roads) built in 6,219 us and optimized in 7,222 us. Each case served all 4,000 generated people with zero unserved demand and four allocations.
+- These timings are single-run GitHub-hosted runner observations. They are useful as a reproducible smoke baseline, not a performance SLA or representative production-scale guarantee.
+- Representative local-network benchmarking remains a domain and environment-specific follow-up.
 
 ## Environment limitation
 

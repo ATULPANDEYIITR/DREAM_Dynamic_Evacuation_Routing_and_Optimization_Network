@@ -7,6 +7,7 @@ All notable project changes are recorded here.
 ### Added
 
 - Optional synthetic-grid benchmark for separate network construction and optimization timings, with 12-by-12 and 40-by-40 GitHub Actions smoke/scaling runs.
+- CI validation of 4,000-person synthetic cases at both sizes, with zero unserved demand.
 
 ## [1.1.0] - 2026-12-22
 
