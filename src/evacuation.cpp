@@ -1,4 +1,5 @@
 #include "evacuation.hpp"
+#include "min_cost_flow.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -34,89 +35,6 @@ NodeType parseNodeType(const std::string& value) {
     throw std::invalid_argument("node type must be ORIGIN, INTERSECTION, or SHELTER");
 }
 
-struct Path {
-    double minutes{std::numeric_limits<double>::infinity()};
-    std::vector<std::size_t> nodes;
-    std::vector<std::size_t> roads;
-};
-
-Path shortestPath(const Network& network,
-                  std::size_t start,
-                  std::size_t target,
-                  const std::vector<std::int64_t>& remaining_capacity,
-                  const std::map<std::string, std::size_t>& node_indices) {
-    const auto& nodes = network.nodes();
-    const auto& roads = network.roads();
-    const double infinity = std::numeric_limits<double>::infinity();
-    std::vector<double> distance(nodes.size(), infinity);
-    std::vector<std::size_t> previous_node(nodes.size(), nodes.size());
-    std::vector<std::size_t> previous_road(nodes.size(), roads.size());
-    using QueueEntry = std::pair<double, std::size_t>;
-    std::priority_queue<QueueEntry, std::vector<QueueEntry>, std::greater<QueueEntry>> queue;
-
-    distance[start] = 0.0;
-    queue.push({0.0, start});
-
-    while (!queue.empty()) {
-        const auto [current_distance, current] = queue.top();
-        queue.pop();
-        if (current_distance > distance[current] + kEpsilon) {
-            continue;
-        }
-        if (current == target) {
-            break;
-        }
-
-        for (const std::size_t road_index : network.incidentRoads(current)) {
-            if (remaining_capacity[road_index] <= 0) {
-                continue;
-            }
-            const Road& road = roads[road_index];
-            const auto from_it = node_indices.find(road.from);
-            const auto to_it = node_indices.find(road.to);
-            if (from_it == node_indices.end() || to_it == node_indices.end()) {
-                continue;
-            }
-            std::size_t next = nodes.size();
-            if (from_it->second == current) {
-                next = to_it->second;
-            } else if (to_it->second == current) {
-                next = from_it->second;
-            } else {
-                continue;
-            }
-
-            const double edge_cost = road.travel_minutes * road.congestion_factor;
-            const double candidate = current_distance + edge_cost;
-            if (candidate + kEpsilon < distance[next]) {
-                distance[next] = candidate;
-                previous_node[next] = current;
-                previous_road[next] = road_index;
-                queue.push({candidate, next});
-            }
-        }
-    }
-
-    if (!std::isfinite(distance[target])) {
-        return {};
-    }
-
-    Path result;
-    result.minutes = distance[target];
-    std::size_t current = target;
-    result.nodes.push_back(current);
-    while (current != start) {
-        if (previous_node[current] == nodes.size() || previous_road[current] == roads.size()) {
-            return {};
-        }
-        result.roads.push_back(previous_road[current]);
-        current = previous_node[current];
-        result.nodes.push_back(current);
-    }
-    std::reverse(result.nodes.begin(), result.nodes.end());
-    std::reverse(result.roads.begin(), result.roads.end());
-    return result;
-}
 
 }  // namespace
 
@@ -245,24 +163,20 @@ void Network::setCongestion(const std::string& from, const std::string& to, doub
 
 EvacuationResult Network::planEvacuation() const {
     EvacuationResult result;
+    const std::size_t physical_node_count = nodes_.size();
     std::vector<std::size_t> origins;
     std::vector<std::size_t> shelters;
-    std::vector<std::int64_t> origin_remaining(nodes_.size(), 0);
-    std::vector<std::int64_t> shelter_remaining(nodes_.size(), 0);
-    std::vector<std::int64_t> road_remaining(roads_.size(), 0);
 
-    for (std::size_t index = 0; index < nodes_.size(); ++index) {
+    for (std::size_t index = 0; index < physical_node_count; ++index) {
         const Node& node = nodes_[index];
         if (node.type == NodeType::Origin) {
             origins.push_back(index);
-            origin_remaining[index] = node.demand;
             if (result.total_demand > std::numeric_limits<std::int64_t>::max() - node.demand) {
                 throw std::overflow_error("total evacuation demand exceeds the supported range");
             }
             result.total_demand += node.demand;
         } else if (node.type == NodeType::Shelter) {
             shelters.push_back(index);
-            shelter_remaining[index] = node.shelter_capacity;
         }
     }
 
@@ -272,81 +186,163 @@ EvacuationResult Network::planEvacuation() const {
     std::sort(shelters.begin(), shelters.end(), [this](std::size_t left, std::size_t right) {
         return nodes_[left].id < nodes_[right].id;
     });
-    for (std::size_t index = 0; index < roads_.size(); ++index) {
-        road_remaining[index] = roads_[index].open ? roads_[index].capacity : 0;
+
+    const std::size_t source = physical_node_count + roads_.size() * 2U;
+    const std::size_t sink = source + 1U;
+    detail::MinCostFlow flow(sink + 1U);
+    std::vector<std::size_t> road_for_out_node(sink + 1U, roads_.size());
+
+    for (std::size_t road_index = 0; road_index < roads_.size(); ++road_index) {
+        const Road& road = roads_[road_index];
+        if (!road.open) {
+            continue;
+        }
+
+        const std::size_t from_index = node_index_.at(road.from);
+        const std::size_t to_index = node_index_.at(road.to);
+        const std::size_t gadget_in = physical_node_count + road_index * 2U;
+        const std::size_t gadget_out = gadget_in + 1U;
+        const long double travel_cost =
+            static_cast<long double>(road.travel_minutes) * static_cast<long double>(road.congestion_factor);
+        const long double half_cost = travel_cost / 2.0L;
+
+        road_for_out_node[gadget_out] = road_index;
+
+        // One central arc enforces the same capacity in both directions.
+        flow.addEdge(from_index, gadget_in, road.capacity, half_cost);
+        flow.addEdge(to_index, gadget_in, road.capacity, half_cost);
+        flow.addEdge(gadget_in, gadget_out, road.capacity, 0.0L);
+        flow.addEdge(gadget_out, from_index, road.capacity, half_cost);
+        flow.addEdge(gadget_out, to_index, road.capacity, half_cost);
     }
 
+    std::map<std::string, std::int64_t> served_by_origin;
+    for (const std::size_t origin_index : origins) {
+        const Node& origin = nodes_[origin_index];
+        flow.addEdge(source, origin_index, origin.demand, 0.0L);
+        served_by_origin.emplace(origin.id, 0);
+    }
+    for (const std::size_t shelter_index : shelters) {
+        flow.addEdge(shelter_index, sink, nodes_[shelter_index].shelter_capacity, 0.0L);
+    }
+
+    const detail::MinCostFlow::FlowSummary summary =
+        flow.sendMaximumFlow(source, sink, result.total_demand);
+    result.evacuated = summary.amount;
+
+    // Decompose the final integral flow only after all augmentations have settled.
+    // This preserves assignments that require rerouting an earlier augmentation.
     while (true) {
-        bool found_candidate = false;
-        std::size_t best_origin = nodes_.size();
-        std::size_t best_shelter = nodes_.size();
-        Path best_path;
+        const std::size_t graph_node_count = sink + 1U;
+        std::vector<std::size_t> parent_node(graph_node_count, graph_node_count);
+        std::vector<std::size_t> parent_edge(graph_node_count, 0U);
+        std::queue<std::size_t> pending;
+        parent_node[source] = source;
+        pending.push(source);
 
-        for (const std::size_t origin_index : origins) {
-            if (origin_remaining[origin_index] <= 0) {
-                continue;
-            }
-            for (const std::size_t shelter_index : shelters) {
-                if (shelter_remaining[shelter_index] <= 0) {
+        while (!pending.empty() && parent_node[sink] == graph_node_count) {
+            const std::size_t current = pending.front();
+            pending.pop();
+            for (const std::size_t edge_index : flow.forwardEdgesFrom(current)) {
+                if (flow.flowOn(current, edge_index) <= 0) {
                     continue;
                 }
-                Path candidate = shortestPath(*this, origin_index, shelter_index,
-                                              road_remaining, node_index_);
-                if (!std::isfinite(candidate.minutes)) {
+                const std::size_t next = flow.edgeAt(current, edge_index).to;
+                if (parent_node[next] != graph_node_count) {
                     continue;
                 }
-                const bool lower_cost = !found_candidate || candidate.minutes + kEpsilon < best_path.minutes;
-                const bool equal_cost_better_id = found_candidate &&
-                    std::abs(candidate.minutes - best_path.minutes) <= kEpsilon &&
-                    std::tie(nodes_[origin_index].id, nodes_[shelter_index].id) <
-                    std::tie(nodes_[best_origin].id, nodes_[best_shelter].id);
-                if (lower_cost || equal_cost_better_id) {
-                    found_candidate = true;
-                    best_origin = origin_index;
-                    best_shelter = shelter_index;
-                    best_path = std::move(candidate);
-                }
+                parent_node[next] = current;
+                parent_edge[next] = edge_index;
+                pending.push(next);
             }
         }
 
-        if (!found_candidate || best_path.roads.empty()) {
+        if (parent_node[sink] == graph_node_count) {
             break;
         }
 
-        std::int64_t assignable = std::min(origin_remaining[best_origin], shelter_remaining[best_shelter]);
-        for (const std::size_t road_index : best_path.roads) {
-            assignable = std::min(assignable, road_remaining[road_index]);
+        std::vector<std::pair<std::size_t, std::size_t>> path_edges;
+        std::int64_t assignable = std::numeric_limits<std::int64_t>::max();
+        for (std::size_t current = sink; current != source; current = parent_node[current]) {
+            const std::size_t previous = parent_node[current];
+            const std::size_t edge_index = parent_edge[current];
+            assignable = std::min(assignable, flow.flowOn(previous, edge_index));
+            path_edges.push_back({previous, edge_index});
         }
-        if (assignable <= 0) {
-            break;
+        std::reverse(path_edges.begin(), path_edges.end());
+        if (assignable <= 0 || path_edges.empty()) {
+            throw std::logic_error("could not decompose the optimized evacuation flow");
         }
 
         RouteAllocation allocation;
-        allocation.origin_id = nodes_[best_origin].id;
-        allocation.shelter_id = nodes_[best_shelter].id;
-        allocation.people = assignable;
-        allocation.travel_minutes = best_path.minutes;
-        for (const std::size_t node_index : best_path.nodes) {
-            allocation.path.push_back(nodes_[node_index].id);
+        long double travel_minutes = 0.0L;
+        for (const auto& step : path_edges) {
+            const std::size_t from = step.first;
+            const std::size_t to = flow.edgeAt(from, step.second).to;
+            if (to < physical_node_count) {
+                allocation.path.push_back(nodes_[to].id);
+            }
+            if (from >= physical_node_count && from < source &&
+                ((from - physical_node_count) % 2U) == 1U) {
+                const std::size_t road_index = road_for_out_node[from];
+                if (road_index >= roads_.size()) {
+                    throw std::logic_error("optimized route references an unknown road");
+                }
+                const Road& road = roads_[road_index];
+                travel_minutes += static_cast<long double>(road.travel_minutes) *
+                                  static_cast<long double>(road.congestion_factor);
+            }
         }
+
+        if (allocation.path.size() < 2U) {
+            throw std::logic_error("optimized flow did not produce an origin-to-shelter route");
+        }
+        allocation.origin_id = allocation.path.front();
+        allocation.shelter_id = allocation.path.back();
+        allocation.people = assignable;
+        if (!std::isfinite(travel_minutes) ||
+            travel_minutes > static_cast<long double>(std::numeric_limits<double>::max())) {
+            throw std::overflow_error("optimized route travel time exceeds the supported range");
+        }
+        allocation.travel_minutes = static_cast<double>(travel_minutes);
+
+        const auto served = served_by_origin.find(allocation.origin_id);
+        if (served == served_by_origin.end() ||
+            served->second > std::numeric_limits<std::int64_t>::max() - assignable) {
+            throw std::logic_error("optimized route does not begin at a valid origin");
+        }
+        served->second += assignable;
         result.allocations.push_back(std::move(allocation));
 
-        origin_remaining[best_origin] -= assignable;
-        shelter_remaining[best_shelter] -= assignable;
-        for (const std::size_t road_index : best_path.roads) {
-            road_remaining[road_index] -= assignable;
+        for (const auto& step : path_edges) {
+            flow.consumeFlow(step.first, step.second, assignable);
         }
-        result.evacuated += assignable;
+    }
+
+    std::int64_t decomposed_total = 0;
+    for (const auto& allocation : result.allocations) {
+        if (decomposed_total > std::numeric_limits<std::int64_t>::max() - allocation.people) {
+            throw std::overflow_error("decomposed evacuation flow exceeds the supported range");
+        }
+        decomposed_total += allocation.people;
+    }
+    if (decomposed_total != result.evacuated) {
+        throw std::logic_error("optimized evacuation flow could not be fully decomposed");
     }
 
     for (const std::size_t origin_index : origins) {
-        if (origin_remaining[origin_index] > 0) {
-            result.unserved_demand.emplace(nodes_[origin_index].id, origin_remaining[origin_index]);
+        const Node& origin = nodes_[origin_index];
+        const std::int64_t served = served_by_origin.at(origin.id);
+        if (served > origin.demand) {
+            throw std::logic_error("optimized evacuation flow exceeded an origin's demand");
+        }
+        if (served < origin.demand) {
+            result.unserved_demand.emplace(origin.id, origin.demand - served);
         }
     }
+
     return result;
 }
-
 Network loadScenario(std::istream& input, const std::string& source_name) {
     Network network;
     std::string line;
