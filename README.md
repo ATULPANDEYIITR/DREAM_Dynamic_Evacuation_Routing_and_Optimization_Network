@@ -57,6 +57,34 @@ ctest --test-dir build -C Release --output-on-failure
 
 The test suite covers global throughput optimization, minimum total travel cost, shared bidirectional road capacity, road closure rerouting, congestion effects, shelter capacity, unreachable demand, scenario parsing, and invalid input rejection.
 
+## Benchmark
+
+The optional synthetic-grid benchmark measures network construction and min-cost maximum-flow optimization separately. It uses four origins, four shelters, and an open rectangular road grid. It requires no external packages or live data.
+
+Build the optional benchmark target:
+
+```bash
+cmake -S . -B build-bench -DCMAKE_BUILD_TYPE=Release -DDREAM_BUILD_BENCHMARKS=ON
+cmake --build build-bench --target dream_benchmark --parallel
+```
+
+Run a 20-by-20 grid:
+
+```bash
+./build-bench/dream_benchmark 20 20
+```
+
+On Windows with Visual Studio:
+
+```powershell
+cmake -S . -B build-bench -DDREAM_BUILD_BENCHMARKS=ON
+cmake --build build-bench --config Release --target dream_benchmark
+.\\build-bench\\Release\\dream_benchmark.exe 20 20
+```
+
+Dimensions must be between 5 and 80. The output reports node and road counts, requested and evacuated people, route allocations, network build time, optimization time, and total person-minutes. Use identical hardware, compiler, build type, and dimensions when comparing changes. This benchmark is a reproducibility aid, not a service-level target or a substitute for testing representative local networks.
+
+
 ## Run
 
 Run the sample network from the repository root:
@@ -130,6 +158,7 @@ DREAM has no environment-based configuration. The network is supplied through th
 - `tests/test_evacuation.cpp`: dependency-free unit test executable registered with CTest.
 - `examples/demo.dream`: sample two-origin, two-shelter network.
 - `main.py`: optional build-and-run convenience launcher; the routing engine remains implemented in C++.
+- `benchmarks/benchmark_planner.cpp`: optional synthetic-grid benchmark, enabled with `DREAM_BUILD_BENCHMARKS=ON`.
 
 ### Planning method and assumptions
 

@@ -19,7 +19,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DDREAM_BUILD_BENCHMARKS=ON
 
       - name: Build
         run: cmake --build build --parallel 2
@@ -32,6 +32,9 @@ jobs:
           test "$(./build/dream --version)" = "DREAM 1.1.0"
           ./build/dream --help
           ./build/dream --scenario examples/demo.dream
+
+      - name: Smoke test synthetic-grid benchmark
+        run: ./build/dream_benchmark 12 12
 
       - name: Check Python launcher syntax
         run: python3 -m py_compile main.py

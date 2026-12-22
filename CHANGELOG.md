@@ -2,6 +2,12 @@
 
 All notable project changes are recorded here.
 
+## [Unreleased]
+
+### Added
+
+- Optional synthetic-grid benchmark for separate network construction and optimization timings, with a GitHub Actions smoke run.
+
 ## [1.1.0] - 2026-12-22
 
 Released as [DREAM v1.1.0](https://github.com/ATULPANDEYIITR/DREAM_Dynamic_Evacuation_Routing_and_Optimization_Network/releases/tag/v1.1.0) after the main-branch build, tests, version check, and CI-gated tag/release workflow passed.

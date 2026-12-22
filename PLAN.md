@@ -23,6 +23,8 @@ Build a C++17 command-line evacuation planner that assigns origin demand to shel
 - [x] Build and test the published source in the available local and GitHub Actions environments.
 - [x] Create the backup-before-agent tag at the original scaffold commit and the v1.0.0 release tag after CI passes.
 - [x] Synchronize the CMake project and executable version to v1.1.0 and assert the version in CI.
+- [x] Add an optional synthetic-grid benchmark for separate network-build and optimization timings.
+- [x] Compile and smoke-test the optional benchmark target in GitHub Actions.
 - [x] Publish the v1.1.0 release and verify its tag, GitHub release, and release workflow.
 
 ## Prioritized milestones
@@ -31,6 +33,7 @@ Build a C++17 command-line evacuation planner that assigns origin demand to shel
 2. **Verification:** CTest coverage, CLI smoke tests, compiler warnings, and sample scenario execution. Complete.
 3. **Delivery:** CMake build, GitHub Actions CI, user documentation, change log, progress tracking, and clean ignore rules. Complete.
 4. **Release readiness:** backup-before-agent, v1.0.0, and v1.1.0 tags are verified; GitHub releases v1.0.0 and v1.1.0 are published. Complete.
+5. **Performance tooling:** reproducible synthetic-grid benchmark and CI smoke test. Complete; representative large-network benchmarking remains open.
 
 ## Engineering decisions
 
