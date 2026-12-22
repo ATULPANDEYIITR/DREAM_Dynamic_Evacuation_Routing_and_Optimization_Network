@@ -100,9 +100,9 @@ int main(int argc, char* argv[]) {
         const dream::EvacuationResult result = network.planEvacuation();
         const auto solve_end = std::chrono::steady_clock::now();
 
-        const auto build_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        const auto build_us = std::chrono::duration_cast<std::chrono::microseconds>(
             build_end - build_start).count();
-        const auto solve_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        const auto solve_us = std::chrono::duration_cast<std::chrono::microseconds>(
             solve_end - solve_start).count();
 
         long double total_person_minutes = 0.0L;
@@ -120,8 +120,8 @@ int main(int argc, char* argv[]) {
                   << "Evacuated:         " << result.evacuated << '\n'
                   << "Unserved:          " << result.unserved() << '\n'
                   << "Route allocations: " << result.allocations.size() << '\n'
-                  << "Network build:     " << build_ms << " ms\n"
-                  << "Optimization:      " << solve_ms << " ms\n"
+                  << "Network build:     " << build_us << " us\n"
+                  << "Optimization:      " << solve_us << " ms\n"
                   << "Person-minutes:    " << std::fixed << std::setprecision(2)
                   << static_cast<double>(total_person_minutes) << '\n';
 
