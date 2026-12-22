@@ -47,6 +47,13 @@ Updated: 2026-12-22
 - Performance benchmarking and scalability assessment on representative larger networks.
 - Future domain-led enhancements: time-expanded routing, hazard-aware edge availability, data ingestion, demand priorities, and operational validation.
 
+## Benchmark tooling milestone
+
+- Added optional `dream_benchmark` target, disabled by default through `DREAM_BUILD_BENCHMARKS=OFF`.
+- Benchmark creates a deterministic rectangular grid with four origins and four shelters; it reports network construction time, solver time, demand served, allocation count, and person-minutes.
+- GitHub Actions configures the optional target and runs a 12-by-12 synthetic-grid smoke benchmark. This is a CI smoke test, not a performance SLA or representative production-scale benchmark.
+- Larger benchmark measurements remain a domain and environment-specific follow-up.
+
 ## Environment limitation
 
 - A literal local clone was unavailable because outbound DNS resolution for `github.com` was blocked. GitHub Actions checked out the PR, merged main revision, and release revision on fresh runners and successfully built and tested the published source.

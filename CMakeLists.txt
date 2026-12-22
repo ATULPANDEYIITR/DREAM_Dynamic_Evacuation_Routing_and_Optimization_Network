@@ -4,6 +4,8 @@ project(DREAM VERSION 1.1.0 DESCRIPTION "Dynamic evacuation routing and optimiza
 
 include(CTest)
 
+option(DREAM_BUILD_BENCHMARKS "Build the optional synthetic-grid performance benchmark" OFF)
+
 add_library(dream_core
     src/evacuation.cpp
 )
@@ -29,4 +31,14 @@ if(BUILD_TESTING)
         target_compile_options(dream_tests PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
     endif()
     add_test(NAME dream_unit_tests COMMAND dream_tests)
+endif()
+
+if(DREAM_BUILD_BENCHMARKS)
+    add_executable(dream_benchmark benchmarks/benchmark_planner.cpp)
+    target_link_libraries(dream_benchmark PRIVATE dream_core)
+    if(MSVC)
+        target_compile_options(dream_benchmark PRIVATE /W4 /WX /permissive-)
+    else()
+        target_compile_options(dream_benchmark PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+    endif()
 endif()
