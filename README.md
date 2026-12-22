@@ -19,7 +19,7 @@ DREAM is a C++17 command-line planning tool for capacity-aware evacuation routin
 
 - CMake 3.20 or newer.
 - A C++17-capable compiler (GCC 9+, Clang 10+, or a current MSVC toolchain).
-- Python 3.9+ only when using the optional \`main.py\` launcher.
+- Python 3.9+ only when using the optional `main.py` launcher.
 
 No database, API key, network connection, third-party C++ package, or environment variable is required.
 
@@ -97,11 +97,11 @@ Apply dynamic road updates for one planning run. Updates are applied in command-
   --open-edge O1 J1
 ```
 
-The last command above reopens \`O1\`–\`J1\`, because updates are applied from left to right. A congestion multiplier of \`1.0\` means no extra delay; larger values increase the route's travel-time cost. Roads are undirected.
+The last command above reopens `O1`–`J1`, because updates are applied from left to right. A congestion multiplier of `1.0` means no extra delay; larger values increase the route's travel-time cost. Roads are undirected.
 
 ## Scenario configuration
 
-Scenarios are UTF-8 text files. Each non-comment line is one \`NODE\` or \`EDGE\` record. Lines beginning with \`#\` are ignored. See [\`docs/SCENARIO_FORMAT.md\`](docs/SCENARIO_FORMAT.md) for the complete grammar and validation rules.
+Scenarios are UTF-8 text files. Each non-comment line is one `NODE` or `EDGE` record. Lines beginning with `#` are ignored. See [`docs/SCENARIO_FORMAT.md`](docs/SCENARIO_FORMAT.md) for the complete grammar and validation rules.
 
 Example:
 
@@ -113,24 +113,24 @@ EDGE O1 J1 8.0 100 OPEN 1.0
 EDGE J1 S1 7.0 100 OPEN 1.0
 ```
 
-\`NODE\` fields are \`id\`, quoted display name, type, origin demand, and shelter capacity. \`EDGE\` fields are endpoint IDs, base travel time in minutes, throughput capacity in people per planning run, status (\`OPEN\` or \`CLOSED\`), and congestion multiplier. Origin demand and shelter capacity must be positive for their respective node types; unused fields must be zero.
+`NODE` fields are `id`, quoted display name, type, origin demand, and shelter capacity. `EDGE` fields are endpoint IDs, base travel time in minutes, throughput capacity in people per planning run, status (`OPEN` or `CLOSED`), and congestion multiplier. Origin demand and shelter capacity must be positive for their respective node types; unused fields must be zero.
 
 ## Configuration and environment
 
-DREAM has no environment-based configuration. The network is supplied through the scenario file and optional command-line road updates. [\`.env.example\`](.env.example) documents that no environment variables are needed. Do not put credentials or private operational data in a committed scenario file.
+DREAM has no environment-based configuration. The network is supplied through the scenario file and optional command-line road updates. [`.env.example`](.env.example) documents that no environment variables are needed. Do not put credentials or private operational data in a committed scenario file.
 
 ## Architecture
 
-- \`src/evacuation.hpp\`: network model and public planning data structures.
-- \`src/evacuation.cpp\`: input validation, scenario parsing, shortest-path search, residual-capacity accounting, and allocation planning.
-- \`main.cpp\`: command-line parsing, dynamic network updates, and human-readable report output.
-- \`tests/test_evacuation.cpp\`: dependency-free unit test executable registered with CTest.
-- \`examples/demo.dream\`: sample two-origin, two-shelter network.
-- \`main.py\`: optional build-and-run convenience launcher; the routing engine remains implemented in C++.
+- `src/evacuation.hpp`: network model and public planning data structures.
+- `src/evacuation.cpp`: input validation, scenario parsing, shortest-path search, residual-capacity accounting, and allocation planning.
+- `main.cpp`: command-line parsing, dynamic network updates, and human-readable report output.
+- `tests/test_evacuation.cpp`: dependency-free unit test executable registered with CTest.
+- `examples/demo.dream`: sample two-origin, two-shelter network.
+- `main.py`: optional build-and-run convenience launcher; the routing engine remains implemented in C++.
 
 ### Planning method and assumptions
 
-For each planning run, the engine initializes remaining road and shelter capacities. It repeatedly finds feasible origin-to-shelter shortest paths using Dijkstra's algorithm, where each road cost is \`travel_minutes × congestion_factor\`. It selects the currently lowest-cost origin/shelter pair, assigns the maximum number of people permitted by the origin's remaining demand, shelter's remaining capacity, and every road's remaining capacity on that path, then deducts those capacities before the next iteration. IDs provide deterministic tie-breaking for origin/shelter selection.
+For each planning run, the engine initializes remaining road and shelter capacities. It repeatedly finds feasible origin-to-shelter shortest paths using Dijkstra's algorithm, where each road cost is `travel_minutes × congestion_factor`. It selects the currently lowest-cost origin/shelter pair, assigns the maximum number of people permitted by the origin's remaining demand, shelter's remaining capacity, and every road's remaining capacity on that path, then deducts those capacities before the next iteration. IDs provide deterministic tie-breaking for origin/shelter selection.
 
 This is a deterministic greedy heuristic for a capacitated multi-origin, multi-shelter problem. It is not a global optimizer, does not model time-expanded traffic, turn restrictions, vehicle fleets, population vulnerability, hazard spread, road directionality, or uncertainty, and does not ingest live sensor feeds. Road and shelter capacities are totals for one planning run, not rates per hour. The scenario and all updates must be refreshed before a new planning run to represent changing conditions.
 
@@ -142,8 +142,8 @@ DREAM is a local command-line application. No hosted service or deployment targe
 
 - **CMake is too old:** install CMake 3.20 or newer, then rerun the configure command.
 - **No C++ compiler is found:** install a C++17 toolchain and ensure CMake can locate it.
-- **Scenario cannot be opened:** run the program from the repository root or pass an explicit path with \`--scenario\`.
-- **Unknown road / node:** check that IDs are exact and each \`EDGE\` references two declared nodes.
+- **Scenario cannot be opened:** run the program from the repository root or pass an explicit path with `--scenario`.
+- **Unknown road / node:** check that IDs are exact and each `EDGE` references two declared nodes.
 - **No feasible route:** check road closures, disconnected graph components, positive capacities, and the availability of a shelter reachable from each origin.
 - **Unserved demand:** inspect the reported origin totals and compare road and shelter capacities with total demand. The planner does not silently discard unserved people.
 - **Python launcher fails:** build directly with the CMake commands above; Python is only a convenience wrapper.
