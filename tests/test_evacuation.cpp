@@ -1,0 +1,196 @@
+#include "evacuation.hpp"
+
+#include <cmath>
+#include <functional>
+#include <iostream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void check(bool condition, const std::string& message) {
+    if (!condition) {
+        throw std::runtime_error(message);
+    }
+}
+
+void expectThrows(const std::function<void()>& action, const std::string& expected_fragment) {
+    try {
+        action();
+    } catch (const std::exception& error) {
+        check(std::string(error.what()).find(expected_fragment) != std::string::npos,
+              "exception did not contain expected text: " + expected_fragment + "; got: " + error.what());
+        return;
+    }
+    throw std::runtime_error("expected an exception containing: " + expected_fragment);
+}
+
+dream::Network simpleNetwork() {
+    dream::Network network;
+    network.addNode({"O", "Origin", dream::NodeType::Origin, 10, 0});
+    network.addNode({"A", "Route A", dream::NodeType::Intersection, 0, 0});
+    network.addNode({"B", "Route B", dream::NodeType::Intersection, 0, 0});
+    network.addNode({"S", "Shelter", dream::NodeType::Shelter, 0, 10});
+    network.addRoad({"O", "A", 1.0, 10, true, 1.0});
+    network.addRoad({"A", "S", 1.0, 10, true, 1.0});
+    network.addRoad({"O", "B", 3.0, 10, true, 1.0});
+    network.addRoad({"B", "S", 3.0, 10, true, 1.0});
+    return network;
+}
+
+void test_shortest_route_and_capacity() {
+    const auto result = simpleNetwork().planEvacuation();
+    check(result.total_demand == 10, "total demand should be 10");
+    check(result.evacuated == 10, "all people should be assigned");
+    check(result.allocations.size() == 1, "one allocation should be produced");
+    check(result.allocations.front().path == std::vector<std::string>({"O", "A", "S"}),
+          "the lower travel-time route should be selected");
+    check(std::abs(result.allocations.front().travel_minutes - 2.0) < 1e-9,
+          "route travel time should include the selected road costs");
+}
+
+void test_closed_road_reroutes() {
+    auto network = simpleNetwork();
+    network.setRoadOpen("O", "A", false);
+    const auto result = network.planEvacuation();
+    check(result.evacuated == 10, "open alternate route should carry all demand");
+    check(result.allocations.front().path == std::vector<std::string>({"O", "B", "S"}),
+          "closed road must not be used");
+    expectThrows([&network]() { network.setRoadOpen("O", "missing", false); }, "unknown road");
+}
+
+void test_congestion_changes_route_choice() {
+    auto network = simpleNetwork();
+    network.setCongestion("O", "A", 4.0);
+    network.setCongestion("A", "S", 4.0);
+    const auto result = network.planEvacuation();
+    check(result.allocations.front().path == std::vector<std::string>({"O", "B", "S"}),
+          "congestion should make the alternate route preferable");
+    check(std::abs(result.allocations.front().travel_minutes - 6.0) < 1e-9,
+          "congestion multiplier should affect travel time");
+    expectThrows([&network]() { network.setCongestion("O", "A", 0.5); }, "at least 1.0");
+}
+
+void test_shared_road_capacity_is_not_exceeded() {
+    dream::Network network;
+    network.addNode({"O1", "Origin one", dream::NodeType::Origin, 6, 0});
+    network.addNode({"O2", "Origin two", dream::NodeType::Origin, 6, 0});
+    network.addNode({"J", "Junction", dream::NodeType::Intersection, 0, 0});
+    network.addNode({"S", "Shelter", dream::NodeType::Shelter, 0, 20});
+    network.addRoad({"O1", "J", 1.0, 6, true, 1.0});
+    network.addRoad({"O2", "J", 1.0, 6, true, 1.0});
+    network.addRoad({"J", "S", 1.0, 10, true, 1.0});
+
+    const auto result = network.planEvacuation();
+    check(result.evacuated == 10, "shared road capacity should cap total evacuation at 10");
+    check(result.unserved() == 2, "two people should remain unserved");
+    check(result.allocations.size() == 2, "each origin should receive a route allocation");
+    check(result.allocations[0].people + result.allocations[1].people == 10,
+          "allocations must not exceed the shared edge capacity");
+}
+
+void test_shelter_capacity_is_not_exceeded() {
+    dream::Network network;
+    network.addNode({"O1", "Origin one", dream::NodeType::Origin, 5, 0});
+    network.addNode({"O2", "Origin two", dream::NodeType::Origin, 5, 0});
+    network.addNode({"S", "Shelter", dream::NodeType::Shelter, 0, 7});
+    network.addRoad({"O1", "S", 1.0, 10, true, 1.0});
+    network.addRoad({"O2", "S", 1.0, 10, true, 1.0});
+    const auto result = network.planEvacuation();
+    check(result.evacuated == 7, "shelter capacity should cap total arrivals at 7");
+    check(result.unserved() == 3, "three people should remain unserved");
+}
+
+void test_unreachable_demand_is_reported() {
+    dream::Network network;
+    network.addNode({"O", "Origin", dream::NodeType::Origin, 9, 0});
+    network.addNode({"S", "Shelter", dream::NodeType::Shelter, 0, 9});
+    const auto result = network.planEvacuation();
+    check(result.evacuated == 0, "disconnected origin must not be assigned");
+    check(result.unserved_demand.at("O") == 9, "unreachable demand must be reported by origin");
+}
+
+void test_scenario_parser_and_dynamic_overrides() {
+    std::istringstream input(
+        "# sample\n"
+        "NODE O \"North Ward\" ORIGIN 4 0\n"
+        "NODE J \"Junction One\" INTERSECTION 0 0\n"
+        "NODE S \"Civic Shelter\" SHELTER 0 4\n"
+        "EDGE O J 2.5 4 OPEN 1.0\n"
+        "EDGE J S 2.5 4 CLOSED 1.0\n");
+    auto network = dream::loadScenario(input, "unit-test.dream");
+    check(network.nodes().size() == 3, "parser should load all nodes");
+    check(network.roads().size() == 2, "parser should load all roads");
+    check(network.planEvacuation().evacuated == 0, "closed road should block the route");
+    network.setRoadOpen("S", "J", true);
+    const auto result = network.planEvacuation();
+    check(result.evacuated == 4, "opening a road should make the route usable");
+    check(std::abs(result.allocations.front().travel_minutes - 5.0) < 1e-9,
+          "parser should preserve road travel times");
+}
+
+void test_invalid_scenarios_are_rejected() {
+    expectThrows([]() {
+        std::istringstream input("NODE O \"Origin\" ORIGIN 0 0\nNODE S \"Shelter\" SHELTER 0 1\n");
+        (void)dream::loadScenario(input, "invalid.dream");
+    }, "positive demand");
+
+    expectThrows([]() {
+        std::istringstream input("NODE O \"Origin\" ORIGIN 1 0\nNODE O \"Duplicate\" INTERSECTION 0 0\nNODE S \"Shelter\" SHELTER 0 1\n");
+        (void)dream::loadScenario(input, "invalid.dream");
+    }, "duplicate node ID");
+
+    expectThrows([]() {
+        std::istringstream input("NODE O \"Origin\" ORIGIN 1 0\nNODE S \"Shelter\" SHELTER 0 1\nEDGE O S -1 1 OPEN 1.0\n");
+        (void)dream::loadScenario(input, "invalid.dream");
+    }, "travel time");
+
+    expectThrows([]() {
+        std::istringstream input("NODE O \"Origin\" ORIGIN 1 0\nNODE S \"Shelter\" SHELTER 0 1\nEDGE O S 1 1 OPEN 1.0\nEDGE S O 1 1 OPEN 1.0\n");
+        (void)dream::loadScenario(input, "invalid.dream");
+    }, "duplicate road");
+
+    expectThrows([]() {
+        std::istringstream input("NODE O \"Origin\" ORIGIN 1 0\nNODE S \"Shelter\" SHELTER 0 1\nEDGE O X 1 1 OPEN 1.0\n");
+        (void)dream::loadScenario(input, "invalid.dream");
+    }, "unknown node");
+
+    expectThrows([]() {
+        std::istringstream input("NODE O \"Origin\" ORIGIN 1 0\n");
+        (void)dream::loadScenario(input, "invalid.dream");
+    }, "at least one SHELTER");
+}
+
+void run(const std::string& name, const std::function<void()>& test) {
+    try {
+        test();
+        std::cout << "[PASS] " << name << '\n';
+    } catch (const std::exception& error) {
+        ++failures;
+        std::cerr << "[FAIL] " << name << ": " << error.what() << '\n';
+    }
+}
+
+}  // namespace
+
+int main() {
+    run("shortest route and capacity", test_shortest_route_and_capacity);
+    run("closed road rerouting", test_closed_road_reroutes);
+    run("congestion route choice", test_congestion_changes_route_choice);
+    run("shared road capacity", test_shared_road_capacity_is_not_exceeded);
+    run("shelter capacity", test_shelter_capacity_is_not_exceeded);
+    run("unreachable demand", test_unreachable_demand_is_reported);
+    run("scenario parser and overrides", test_scenario_parser_and_dynamic_overrides);
+    run("invalid scenario rejection", test_invalid_scenarios_are_rejected);
+
+    if (failures != 0) {
+        std::cerr << failures << " test group(s) failed\n";
+        return 1;
+    }
+    std::cout << "All test groups passed\n";
+    return 0;
+}
