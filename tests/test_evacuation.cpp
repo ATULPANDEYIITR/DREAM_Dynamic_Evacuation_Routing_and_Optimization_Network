@@ -1,4 +1,5 @@
 #include "evacuation.hpp"
+#include "min_cost_flow.hpp"
 
 #include <cmath>
 #include <functional>
@@ -162,25 +163,28 @@ void test_global_flow_reroutes_to_maximize_evacuation() {
 }
 
 void test_undirected_road_capacity_is_shared_across_directions() {
-    dream::Network network;
-    network.addNode({"OL", "Origin left", dream::NodeType::Origin, 3, 0});
-    network.addNode({"OR", "Origin right", dream::NodeType::Origin, 3, 0});
-    network.addNode({"JL", "Junction left", dream::NodeType::Intersection, 0, 0});
-    network.addNode({"JR", "Junction right", dream::NodeType::Intersection, 0, 0});
-    network.addNode({"SL", "Shelter left", dream::NodeType::Shelter, 0, 3});
-    network.addNode({"SR", "Shelter right", dream::NodeType::Shelter, 0, 3});
-    network.addRoad({"OL", "JL", 1.0, 10, true, 1.0});
-    network.addRoad({"OR", "JR", 1.0, 10, true, 1.0});
-    network.addRoad({"JL", "JR", 1.0, 3, true, 1.0});
-    network.addRoad({"JR", "SL", 1.0, 10, true, 1.0});
-    network.addRoad({"JL", "SR", 1.0, 10, true, 1.0});
+    dream::detail::MinCostFlow flow(8);
+    constexpr std::size_t source = 0;
+    constexpr std::size_t left = 1;
+    constexpr std::size_t right = 2;
+    constexpr std::size_t road_in = 3;
+    constexpr std::size_t road_out = 4;
+    constexpr std::size_t sink_left = 5;
+    constexpr std::size_t sink_right = 6;
+    constexpr std::size_t sink = 7;
 
-    const auto result = network.planEvacuation();
-    check(result.total_demand == 6, "the scenario should contain six requested people");
-    check(result.evacuated == 3, "the shared undirected road must limit both directions together");
-    check(result.unserved() == 3, "three people should remain unserved by the shared road limit");
+    flow.addEdge(source, left, 3, 0.0L);
+    flow.addEdge(source, right, 3, 0.0L);
+    flow.addUndirectedCapacityEdge(left, right, road_in, road_out, 3, 1.0L);
+    flow.addEdge(right, sink_left, 3, 0.0L);
+    flow.addEdge(left, sink_right, 3, 0.0L);
+    flow.addEdge(sink_left, sink, 3, 0.0L);
+    flow.addEdge(sink_right, sink, 3, 0.0L);
+
+    const auto result = flow.sendMaximumFlow(source, sink, 6);
+    check(result.amount == 3,
+          "opposing flows must share one undirected road capacity instead of using two directional capacities");
 }
-
 void test_optimizer_minimizes_total_travel_cost_after_maximizing_flow() {
     dream::Network network;
     network.addNode({"O1", "Origin one", dream::NodeType::Origin, 2, 0});
@@ -279,7 +283,7 @@ int main() {
     run("unreachable demand", test_unreachable_demand_is_reported);
     run("scenario parser and overrides", test_scenario_parser_and_dynamic_overrides);
     run("global throughput optimization", test_global_flow_reroutes_to_maximize_evacuation);
-    run("shared undirected road capacity", test_undirected_road_capacity_is_shared_across_directions);
+    run("shared undirected road capacity in both directions", test_undirected_road_capacity_is_shared_across_directions);
     run("minimum total travel cost", test_optimizer_minimizes_total_travel_cost_after_maximizing_flow);
     run("numeric overflow rejection", test_numeric_overflow_is_rejected);
     run("quoted node-name validation", test_unquoted_node_names_are_rejected);

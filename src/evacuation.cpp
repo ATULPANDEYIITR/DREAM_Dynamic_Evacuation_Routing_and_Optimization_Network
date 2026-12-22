@@ -206,12 +206,8 @@ EvacuationResult Network::planEvacuation() const {
             static_cast<long double>(road.travel_minutes) * static_cast<long double>(road.congestion_factor);
         road_for_in_node[gadget_in] = road_index;
 
-        // The central arc carries the full cost and shared capacity in both directions.
-        flow.addEdge(from_index, gadget_in, road.capacity, 0.0L);
-        flow.addEdge(to_index, gadget_in, road.capacity, 0.0L);
-        flow.addEdge(gadget_in, gadget_out, road.capacity, travel_cost);
-        flow.addEdge(gadget_out, from_index, road.capacity, 0.0L);
-        flow.addEdge(gadget_out, to_index, road.capacity, 0.0L);
+        flow.addUndirectedCapacityEdge(from_index, to_index, gadget_in, gadget_out,
+                                       road.capacity, travel_cost);
     }
 
     std::map<std::string, std::int64_t> served_by_origin;

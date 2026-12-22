@@ -48,6 +48,18 @@ public:
         forward_edges_[from].push_back(forward_index);
     }
 
+    // Add one undirected road using a single shared-capacity central arc.
+    // gadget_in and gadget_out must be distinct, preallocated graph nodes.
+    void addUndirectedCapacityEdge(std::size_t from, std::size_t to,
+                                   std::size_t gadget_in, std::size_t gadget_out,
+                                   std::int64_t capacity, long double cost) {
+        addEdge(from, gadget_in, capacity, 0.0L);
+        addEdge(to, gadget_in, capacity, 0.0L);
+        addEdge(gadget_in, gadget_out, capacity, cost);
+        addEdge(gadget_out, from, capacity, 0.0L);
+        addEdge(gadget_out, to, capacity, 0.0L);
+    }
+
     FlowSummary sendMaximumFlow(std::size_t source, std::size_t sink, std::int64_t flow_limit) {
         if (source >= adjacency_.size() || sink >= adjacency_.size() ||
             source == sink || flow_limit < 0) {
