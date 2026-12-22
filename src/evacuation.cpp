@@ -190,7 +190,7 @@ EvacuationResult Network::planEvacuation() const {
     const std::size_t source = physical_node_count + roads_.size() * 2U;
     const std::size_t sink = source + 1U;
     detail::MinCostFlow flow(sink + 1U);
-    std::vector<std::size_t> road_for_out_node(sink + 1U, roads_.size());
+    std::vector<std::size_t> road_for_in_node(sink + 1U, roads_.size());
 
     for (std::size_t road_index = 0; road_index < roads_.size(); ++road_index) {
         const Road& road = roads_[road_index];
@@ -204,16 +204,14 @@ EvacuationResult Network::planEvacuation() const {
         const std::size_t gadget_out = gadget_in + 1U;
         const long double travel_cost =
             static_cast<long double>(road.travel_minutes) * static_cast<long double>(road.congestion_factor);
-        const long double half_cost = travel_cost / 2.0L;
+        road_for_in_node[gadget_in] = road_index;
 
-        road_for_out_node[gadget_out] = road_index;
-
-        // One central arc enforces the same capacity in both directions.
-        flow.addEdge(from_index, gadget_in, road.capacity, half_cost);
-        flow.addEdge(to_index, gadget_in, road.capacity, half_cost);
-        flow.addEdge(gadget_in, gadget_out, road.capacity, 0.0L);
-        flow.addEdge(gadget_out, from_index, road.capacity, half_cost);
-        flow.addEdge(gadget_out, to_index, road.capacity, half_cost);
+        // The central arc carries the full cost and shared capacity in both directions.
+        flow.addEdge(from_index, gadget_in, road.capacity, 0.0L);
+        flow.addEdge(to_index, gadget_in, road.capacity, 0.0L);
+        flow.addEdge(gadget_in, gadget_out, road.capacity, travel_cost);
+        flow.addEdge(gadget_out, from_index, road.capacity, 0.0L);
+        flow.addEdge(gadget_out, to_index, road.capacity, 0.0L);
     }
 
     std::map<std::string, std::int64_t> served_by_origin;
@@ -283,8 +281,8 @@ EvacuationResult Network::planEvacuation() const {
                 allocation.path.push_back(nodes_[to].id);
             }
             if (from >= physical_node_count && from < source &&
-                ((from - physical_node_count) % 2U) == 1U) {
-                const std::size_t road_index = road_for_out_node[from];
+                ((from - physical_node_count) % 2U) == 0U) {
+                const std::size_t road_index = road_for_in_node[from];
                 if (road_index >= roads_.size()) {
                     throw std::logic_error("optimized route references an unknown road");
                 }

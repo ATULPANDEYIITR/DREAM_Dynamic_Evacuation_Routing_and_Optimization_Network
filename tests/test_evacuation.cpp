@@ -199,7 +199,7 @@ void test_optimizer_minimizes_total_travel_cost_after_maximizing_flow() {
         total_person_minutes += static_cast<long double>(allocation.people) *
                                 static_cast<long double>(allocation.travel_minutes);
     }
-    check(std::abs(static_cast<double>(total_person_minutes - 6.0L)) < 1e-9,
+    check(std::abs(static_cast<double>(total_person_minutes - 12.0L)) < 1e-9,
           "the optimizer should choose the minimum-cost full-flow assignment");
 }
 
