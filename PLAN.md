@@ -18,14 +18,14 @@ Build a C++17 command-line evacuation planner that assigns origin demand to shel
 - [x] Add reproducible CMake/CTest GitHub Actions CI.
 - [x] Keep build output, local environment files, and Python caches out of version control.
 - [x] Build and test the published source in the available local and GitHub Actions environments.
-- [ ] Create a release tag. The available GitHub connection in this session does not expose Git tag creation.
+- [x] Create the backup-before-agent tag at the original scaffold commit and the v1.0.0 release tag after CI passes.
 
 ## Prioritized milestones
 
 1. **Core engine:** validated network model, scenario parser, Dijkstra routing, residual capacities, deterministic greedy assignment. Complete.
 2. **Verification:** CTest coverage, CLI smoke tests, compiler warnings, and sample scenario execution. Complete.
 3. **Delivery:** CMake build, GitHub Actions CI, user documentation, change log, progress tracking, and clean ignore rules. Complete.
-4. **Release readiness:** create a release tag when tag creation is supported by the connected GitHub actions. Pending.
+4. **Release readiness:** create and verify backup and v1.0.0 tags; publish the GitHub release after successful CI. Complete.
 
 ## Engineering decisions
 
