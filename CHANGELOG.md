@@ -2,6 +2,15 @@
 
 All notable project changes are recorded here.
 
+## [1.1.0] - 2026-12-22
+
+### Added
+
+- Global min-cost maximum-flow evacuation optimization. The engine maximizes the number of people evacuated, then minimizes total person-minutes.
+- Shared-capacity road gadgets so traffic in opposite directions consumes the same road capacity.
+- Flow decomposition into deterministic origin-to-shelter route allocations and unserved-demand reporting.
+- Regression coverage for reassignment, global throughput, bidirectional road capacity, and minimum total travel cost.
+
 ## [1.0.0] - 2026-12-22
 
 Initial functional release. The main-branch release workflow publishes the backup-before-agent tag at the original scaffold commit and the v1.0.0 GitHub release tag after CI passes.

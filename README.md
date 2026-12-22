@@ -1,11 +1,12 @@
 # DREAM: Dynamic Evacuation Routing and Optimization Network
 
-DREAM is a C++17 command-line planning tool for capacity-aware evacuation routing. It models origins, road intersections, shelters, road travel times, road throughput limits, closures, and congestion. It produces a proposed allocation of evacuees to shelters and reports any demand that cannot be assigned with the available network capacity.
+DREAM is a C++17 command-line planning tool for capacity-aware evacuation routing. It models origins, road intersections, shelters, road travel times, road throughput limits, closures, and congestion. Its min-cost maximum-flow solver first maximizes the number of people evacuated, then minimizes total person-minutes, and reports demand that cannot be assigned with the available network capacity.
 
-> **Operational safety:** DREAM is a planning and demonstration tool, not a certified emergency-management system. Its greedy assignment heuristic is not guaranteed to find a globally optimal multi-route plan. Do not use its output as the sole basis for a real evacuation, dispatch, road closure, or life-safety decision. Real deployments require validated local data, independent verification, specialist review, fail-safe procedures, and exercises with the responsible authorities.
+> **Operational safety:** DREAM is a planning and demonstration tool, not a certified emergency-management system. Its flow solution is globally optimal only for the static mathematical model described below. It does not model time windows, live traffic updates during a run, hazard spread, vehicle fleets, turn restrictions, or population-specific needs. Do not use its output as the sole basis for a real evacuation, dispatch, road closure, or life-safety decision. Real deployments require validated local data, independent verification, specialist review, fail-safe procedures, and exercises with the responsible authorities.
 
 ## Features
 
+- Min-cost maximum-flow optimization: maximize evacuated people, then minimize total person-minutes.
 - Capacity-aware routing over an undirected road network.
 - Shortest-path travel costs adjusted by per-road congestion multipliers.
 - Runtime road closures and reopenings without editing the scenario file.
@@ -53,7 +54,7 @@ Visual Studio / multi-configuration generator:
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The test suite covers shortest-path selection, road closure rerouting, congestion effects, shared road capacity, shelter capacity, unreachable demand, scenario parsing, and invalid input rejection.
+The test suite covers global throughput optimization, minimum total travel cost, shared bidirectional road capacity, road closure rerouting, congestion effects, shelter capacity, unreachable demand, scenario parsing, and invalid input rejection.
 
 ## Run
 
@@ -122,7 +123,8 @@ DREAM has no environment-based configuration. The network is supplied through th
 ## Architecture
 
 - `src/evacuation.hpp`: network model and public planning data structures.
-- `src/evacuation.cpp`: input validation, scenario parsing, shortest-path search, residual-capacity accounting, and allocation planning.
+- `src/evacuation.cpp`: input validation, scenario parsing, shared-capacity road modelling, min-cost maximum-flow construction, and flow decomposition into route allocations.
+- `src/min_cost_flow.hpp`: successive shortest augmenting path solver with Johnson potentials and integral residual capacities.
 - `main.cpp`: command-line parsing, dynamic network updates, and human-readable report output.
 - `tests/test_evacuation.cpp`: dependency-free unit test executable registered with CTest.
 - `examples/demo.dream`: sample two-origin, two-shelter network.
@@ -130,9 +132,9 @@ DREAM has no environment-based configuration. The network is supplied through th
 
 ### Planning method and assumptions
 
-For each planning run, the engine initializes remaining road and shelter capacities. It repeatedly finds feasible origin-to-shelter shortest paths using Dijkstra's algorithm, where each road cost is `travel_minutes × congestion_factor`. It selects the currently lowest-cost origin/shelter pair, assigns the maximum number of people permitted by the origin's remaining demand, shelter's remaining capacity, and every road's remaining capacity on that path, then deducts those capacities before the next iteration. IDs provide deterministic tie-breaking for origin/shelter selection.
+For each planning run, DREAM builds a min-cost maximum-flow network. A super-source connects to origins with their demand capacities, shelters connect to a super-sink with their shelter capacities, and each undirected road is represented by an entry node, an exit node, and one central capacity arc. The central arc ensures traffic in both directions shares the same road capacity. Its cost is the road's congestion-adjusted travel time. The solver uses successive shortest augmenting paths with Johnson potentials and residual reverse arcs, so later augmentations can revise earlier assignments. It stops when no additional evacuation flow is feasible or all origin demand is served. The final integral flow is decomposed into origin-to-shelter route allocations.
 
-This is a deterministic greedy heuristic for a capacitated multi-origin, multi-shelter problem. It is not a global optimizer, does not model time-expanded traffic, turn restrictions, vehicle fleets, population vulnerability, hazard spread, road directionality, or uncertainty, and does not ingest live sensor feeds. Road and shelter capacities are totals for one planning run, not rates per hour. The scenario and all updates must be refreshed before a new planning run to represent changing conditions.
+For the static model supplied in a scenario, the solver first finds a maximum feasible evacuation flow and then a minimum-cost solution among flows of that maximum size. The cost is total person-minutes (people multiplied by their route travel minutes), and each road's capacity is shared across both directions. This optimality claim applies only to that model and its input data. The application does not model time-expanded traffic, turn restrictions, vehicle fleets, population vulnerability, hazard spread, uncertainty, or live sensor feeds. Road and shelter capacities are totals for one planning run, not rates per hour. Refresh the scenario and updates before each new run.
 
 ## Deployment
 
