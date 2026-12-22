@@ -175,11 +175,16 @@ void test_undirected_road_capacity_is_shared_across_directions() {
     flow.addEdge(right, sink_from_left, 3, 0.0L);
     flow.addEdge(left, sink_from_right, 3, 0.0L);
 
+    const std::size_t central_capacity_edge = flow.forwardEdgesFrom(road_in).front();
     const auto left_to_right = flow.sendMaximumFlow(left, sink_from_left, 3);
-    const auto right_to_left = flow.sendMaximumFlow(right, sink_from_right, 3);
     check(left_to_right.amount == 3, "the first direction should use the available road capacity");
-    check(right_to_left.amount == 0,
-          "the opposite direction must see the same exhausted undirected road capacity");
+    check(flow.flowOn(road_in, central_capacity_edge) == 3,
+          "the first direction must consume the single shared central capacity arc");
+
+    const auto right_to_left = flow.sendMaximumFlow(right, sink_from_right, 3);
+    check(right_to_left.amount == 3, "the residual solver should be able to reroute flow in the opposite direction");
+    check(flow.flowOn(road_in, central_capacity_edge) == 3,
+          "reversing flow must reuse the same capacity arc, never add a second directional capacity");
 }
 void test_optimizer_minimizes_total_travel_cost_after_maximizing_flow() {
     dream::Network network;
