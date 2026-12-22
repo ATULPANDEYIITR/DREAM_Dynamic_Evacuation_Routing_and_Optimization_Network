@@ -157,8 +157,9 @@ int main(int argc, char* argv[]) {
                 std::cout << "  " << item.first << ": " << item.second << '\n';
             }
         }
-        std::cout << "\nPlanning note: assignments use a deterministic capacity-aware greedy heuristic;\n"
-                  << "they are decision support, not certified emergency-response instructions.\n";
+        std::cout << "\nPlanning note: the solver maximizes evacuated demand first, then minimizes\n"
+                  << "total person-minutes within the static network model. It is decision support,\n"
+                  << "not a certified emergency-response instruction.\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "error: " << error.what() << "\n\n";

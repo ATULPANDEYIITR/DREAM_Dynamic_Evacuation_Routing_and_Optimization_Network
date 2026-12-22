@@ -50,9 +50,21 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           RELEASE_SHA: ${{ github.sha }}
           BACKUP_SHA: 7bbc1e8c06c5fd7ba2d1b22e19a036406041a069
-          RELEASE_TAG: v1.0.0
+        id: create_tags
         run: |
           set -euo pipefail
+
+          COMMIT_MESSAGE="$(gh api "repos/${REPOSITORY}/commits/${RELEASE_SHA}" --jq '.commit.message')"
+          RELEASE_PREFIX='release: publish DREAM '
+          if [[ "${COMMIT_MESSAGE}" != "${RELEASE_PREFIX}"* ]]; then
+            echo "Release commit must use: release: publish DREAM vX.Y.Z" >&2
+            exit 1
+          fi
+          RELEASE_TAG="${COMMIT_MESSAGE#"${RELEASE_PREFIX}"}"
+          if [[ ! "${RELEASE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid release tag: ${RELEASE_TAG}" >&2
+            exit 1
+          fi
 
           create_tag() {
             local tag_name="$1"
@@ -74,12 +86,13 @@ jobs:
 
           create_tag "backup-before-agent" "${BACKUP_SHA}"
           create_tag "${RELEASE_TAG}" "${RELEASE_SHA}"
+          echo "release_tag=${RELEASE_TAG}" >> "${GITHUB_OUTPUT}"
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          RELEASE_TAG: v1.0.0
+          RELEASE_TAG: ${{ steps.create_tags.outputs.release_tag }}
         run: |
           set -euo pipefail
           if gh release view "${RELEASE_TAG}" --repo "${REPOSITORY}" >/dev/null 2>&1; then
@@ -88,6 +101,6 @@ jobs:
             gh release create "${RELEASE_TAG}" \
               --repo "${REPOSITORY}" \
               --verify-tag \
-              --title "DREAM v1.0.0" \
-              --notes "First functional release of DREAM. Includes capacity-aware evacuation routing, congestion and road-closure updates, shelter and road capacity enforcement, strict scenario validation, C++ tests, CMake build, and CI."
+              --title "DREAM ${RELEASE_TAG}" \
+              --notes "DREAM release ${RELEASE_TAG}. Includes the tested C++ evacuation optimizer, capacity validation, documentation, automated tests, and CI."
           fi

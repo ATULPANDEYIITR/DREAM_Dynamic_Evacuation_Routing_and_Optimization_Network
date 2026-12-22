@@ -49,4 +49,4 @@ EDGE J1 S1 7.5 80 CLOSED 1.4
 
 The parser rejects unquoted or empty node display names, duplicate IDs, missing endpoints, duplicate or self-loop roads, invalid node-type quantities, non-positive or non-finite travel times, non-positive capacities, invalid statuses, congestion factors below `1.0`, effective travel-time overflow, unknown record types, and trailing fields. Errors identify the source path and line number when they occur in a record.
 
-All capacities are planning-run totals. They are not hourly rates. The application assumes roads are bidirectional and that the input network accurately represents the current operating conditions.
+All capacities are planning-run totals. They are not hourly rates. The optimizer treats each road's capacity as one shared limit across both directions. It maximizes the total number evacuated, then minimizes total person-minutes for the static network in the scenario. The application assumes roads are bidirectional and that the input network accurately represents the current operating conditions.

@@ -1,4 +1,5 @@
 #include "evacuation.hpp"
+#include "min_cost_flow.hpp"
 
 #include <cmath>
 #include <functional>
@@ -134,6 +135,79 @@ void test_scenario_parser_and_dynamic_overrides() {
           "parser should preserve road travel times");
 }
 
+void test_global_flow_reroutes_to_maximize_evacuation() {
+    dream::Network network;
+    network.addNode({"O1", "Origin one", dream::NodeType::Origin, 1, 0});
+    network.addNode({"O2", "Origin two", dream::NodeType::Origin, 1, 0});
+    network.addNode({"S1", "Shelter one", dream::NodeType::Shelter, 0, 1});
+    network.addNode({"S2", "Shelter two", dream::NodeType::Shelter, 0, 1});
+    network.addRoad({"O1", "S1", 1.0, 1, true, 1.0});
+    network.addRoad({"O1", "S2", 2.0, 1, true, 1.0});
+    network.addRoad({"O2", "S1", 1.0, 1, true, 1.0});
+
+    const auto result = network.planEvacuation();
+    check(result.evacuated == 2, "global flow should reroute one origin to serve both people");
+    check(result.unserved() == 0, "all demand should be served by the optimized assignment");
+    check(result.allocations.size() == 2, "two origin-to-shelter allocations should be returned");
+
+    bool origin_one_to_shelter_two = false;
+    bool origin_two_to_shelter_one = false;
+    for (const auto& allocation : result.allocations) {
+        origin_one_to_shelter_two = origin_one_to_shelter_two ||
+            (allocation.origin_id == "O1" && allocation.shelter_id == "S2");
+        origin_two_to_shelter_one = origin_two_to_shelter_one ||
+            (allocation.origin_id == "O2" && allocation.shelter_id == "S1");
+    }
+    check(origin_one_to_shelter_two && origin_two_to_shelter_one,
+          "the optimizer must reassign the initially cheapest pairing to maximize throughput");
+}
+
+void test_undirected_road_capacity_is_shared_across_directions() {
+    dream::detail::MinCostFlow flow(6);
+    constexpr std::size_t left = 0;
+    constexpr std::size_t right = 1;
+    constexpr std::size_t sink_from_left = 2;
+    constexpr std::size_t sink_from_right = 3;
+    constexpr std::size_t road_in = 4;
+    constexpr std::size_t road_out = 5;
+
+    flow.addUndirectedCapacityEdge(left, right, road_in, road_out, 3, 0.0L);
+    flow.addEdge(right, sink_from_left, 3, 0.0L);
+    flow.addEdge(left, sink_from_right, 3, 0.0L);
+
+    const std::size_t central_capacity_edge = flow.forwardEdgesFrom(road_in).front();
+    const auto left_to_right = flow.sendMaximumFlow(left, sink_from_left, 3);
+    check(left_to_right.amount == 3, "the first direction should use the available road capacity");
+    check(flow.flowOn(road_in, central_capacity_edge) == 3,
+          "the first direction must consume the single shared central capacity arc");
+
+    const auto right_to_left = flow.sendMaximumFlow(right, sink_from_right, 3);
+    check(right_to_left.amount == 3, "the residual solver should be able to reroute flow in the opposite direction");
+    check(flow.flowOn(road_in, central_capacity_edge) == 3,
+          "reversing flow must reuse the same capacity arc, never add a second directional capacity");
+}
+void test_optimizer_minimizes_total_travel_cost_after_maximizing_flow() {
+    dream::Network network;
+    network.addNode({"O1", "Origin one", dream::NodeType::Origin, 2, 0});
+    network.addNode({"O2", "Origin two", dream::NodeType::Origin, 2, 0});
+    network.addNode({"S1", "Shelter one", dream::NodeType::Shelter, 0, 2});
+    network.addNode({"S2", "Shelter two", dream::NodeType::Shelter, 0, 2});
+    network.addRoad({"O1", "S1", 1.0, 2, true, 1.0});
+    network.addRoad({"O1", "S2", 4.0, 2, true, 1.0});
+    network.addRoad({"O2", "S1", 2.0, 2, true, 1.0});
+    network.addRoad({"O2", "S2", 10.0, 2, true, 1.0});
+
+    const auto result = network.planEvacuation();
+    check(result.evacuated == 4, "the optimizer should maximize served demand first");
+    long double total_person_minutes = 0.0L;
+    for (const auto& allocation : result.allocations) {
+        total_person_minutes += static_cast<long double>(allocation.people) *
+                                static_cast<long double>(allocation.travel_minutes);
+    }
+    check(std::abs(static_cast<double>(total_person_minutes - 12.0L)) < 1e-9,
+          "the optimizer should choose the minimum-cost full-flow assignment");
+}
+
 void test_numeric_overflow_is_rejected() {
     dream::Network network;
     network.addNode({"O", "Origin", dream::NodeType::Origin, 1, 0});
@@ -209,6 +283,9 @@ int main() {
     run("shelter capacity", test_shelter_capacity_is_not_exceeded);
     run("unreachable demand", test_unreachable_demand_is_reported);
     run("scenario parser and overrides", test_scenario_parser_and_dynamic_overrides);
+    run("global throughput optimization", test_global_flow_reroutes_to_maximize_evacuation);
+    run("shared undirected road capacity in both directions", test_undirected_road_capacity_is_shared_across_directions);
+    run("minimum total travel cost", test_optimizer_minimizes_total_travel_cost_after_maximizing_flow);
     run("numeric overflow rejection", test_numeric_overflow_is_rejected);
     run("quoted node-name validation", test_unquoted_node_names_are_rejected);
     run("invalid scenario rejection", test_invalid_scenarios_are_rejected);

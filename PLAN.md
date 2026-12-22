@@ -12,6 +12,9 @@ Build a C++17 command-line evacuation planner that assigns origin demand to shel
 - [x] Apply runtime road closure, reopening, and congestion updates.
 - [x] Enforce shared road capacity and shelter capacity for each planning run.
 - [x] Report every unserved person by origin.
+- [x] Replace greedy allocation with min-cost maximum flow that maximizes evacuated people before minimizing total person-minutes.
+- [x] Enforce undirected road capacity as one shared constraint across both travel directions.
+- [x] Add regression tests proving global reassignment, shared bidirectional capacity, and minimum total person-minutes.
 - [x] Reject malformed scenarios and invalid dynamic updates with actionable errors.
 - [x] Add unit tests for core routing, capacity, parser, and failure cases.
 - [x] Provide a sample scenario and complete setup, usage, configuration, architecture, and troubleshooting documentation.
@@ -22,7 +25,7 @@ Build a C++17 command-line evacuation planner that assigns origin demand to shel
 
 ## Prioritized milestones
 
-1. **Core engine:** validated network model, scenario parser, Dijkstra routing, residual capacities, deterministic greedy assignment. Complete.
+1. **Core engine:** validated network model, scenario parser, validated scenario graph, residual capacities, min-cost maximum flow with shared undirected road capacities. Complete.
 2. **Verification:** CTest coverage, CLI smoke tests, compiler warnings, and sample scenario execution. Complete.
 3. **Delivery:** CMake build, GitHub Actions CI, user documentation, change log, progress tracking, and clean ignore rules. Complete.
 4. **Release readiness:** create and verify backup and v1.0.0 tags; publish the GitHub release after successful CI. Complete.
@@ -32,5 +35,5 @@ Build a C++17 command-line evacuation planner that assigns origin demand to shel
 - Use standard-library-only C++17 to keep the program buildable without external dependencies or paid services.
 - Use a text scenario format rather than binding the core engine to a JSON library or external API.
 - Treat road and shelter capacities as people per planning run, not rates per hour.
-- Use a deterministic greedy capacity-aware assignment heuristic and document that it is not a globally optimal multi-commodity optimizer.
+- Use min-cost maximum flow on a static network model. Maximize total evacuated demand first, then minimize person-minutes; document the model boundaries and do not claim time-dependent or real-world operational optimality.
 - Keep the project as a local command-line application; no web service or hosted deployment is implied by the repository.
