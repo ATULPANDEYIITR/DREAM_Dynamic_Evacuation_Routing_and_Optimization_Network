@@ -121,7 +121,7 @@ int main(int argc, char* argv[]) {
                   << "Unserved:          " << result.unserved() << '\n'
                   << "Route allocations: " << result.allocations.size() << '\n'
                   << "Network build:     " << build_us << " us\n"
-                  << "Optimization:      " << solve_us << " ms\n"
+                  << "Optimization:      " << solve_us << " us\n"
                   << "Person-minutes:    " << std::fixed << std::setprecision(2)
                   << static_cast<double>(total_person_minutes) << '\n';
 
