@@ -11,7 +11,6 @@
 #include <locale>
 #include <stdexcept>
 #include <string>
-#include <utility>
 #include <vector>
 
 #ifndef DREAM_VERSION
@@ -92,9 +91,10 @@ Options parseArguments(int argc, char* argv[]) {
             if (index + 2 >= argc) {
                 throw std::invalid_argument(argument + " requires two node IDs");
             }
-            const std::pair<std::string, std::string> road{argv[++index], argv[++index]};
+            const std::string from = argv[++index];
+            const std::string to = argv[++index];
             const auto type = argument == "--close-edge" ? RoadUpdate::Type::Close : RoadUpdate::Type::Open;
-            options.road_updates.push_back({type, road.first, road.second, 1.0});
+            options.road_updates.push_back({type, from, to, 1.0});
         } else if (argument == "--congestion") {
             if (index + 3 >= argc) {
                 throw std::invalid_argument("--congestion requires two node IDs and a multiplier");
