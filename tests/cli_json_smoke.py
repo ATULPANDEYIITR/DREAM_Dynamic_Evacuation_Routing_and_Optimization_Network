@@ -58,7 +58,7 @@ def main() -> int:
             raise AssertionError("Unexpected application or JSON schema version")
         if report["scenario"] != str(scenario):
             raise AssertionError("Scenario paths containing spaces must round-trip unchanged")
-        if not str(report["version"]).startswith("1.2.0"):
+        if not str(report["version"]).startswith("1.3.0"):
             raise AssertionError(f"Unexpected executable version: {report['version']!r}")
 
         model = report["model"]
@@ -137,7 +137,7 @@ def main() -> int:
         if "--json" not in help_output.stdout or "--validate" not in help_output.stdout or "--output" not in help_output.stdout:
             raise AssertionError("CLI help must document JSON, validation, and file export options")
         version_output = run([executable, "--version"])
-        if version_output.stdout.strip() != "DREAM 1.2.0":
+        if version_output.stdout.strip() != "DREAM 1.3.0":
             raise AssertionError(f"Unexpected --version output: {version_output.stdout!r}")
 
     print("DREAM CLI JSON integration tests passed")
