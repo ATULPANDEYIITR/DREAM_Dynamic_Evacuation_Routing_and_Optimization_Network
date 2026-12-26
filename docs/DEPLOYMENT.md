@@ -34,6 +34,27 @@ Run a scenario preflight before planning:
 ./build/release/dream --scenario examples/demo.dream --validate
 ```
 
+## Native Windows build
+
+From PowerShell with CMake and Visual Studio Build Tools installed:
+
+```powershell
+cmake -S . -B build -A x64
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+.\build\Release\dream.exe --scenario examples/demo.dream --validate
+.\build\Release\dream.exe --scenario examples/demo.dream --json
+```
+
+Install and create a Windows ZIP package:
+
+```powershell
+cmake --install build --config Release --prefix .\stage
+cpack --config build\CPackConfig.cmake -C Release -G ZIP
+```
+
+CI exercises the MSVC build, CTest integration suite, CLI commands, install step, and ZIP archive generation on a Windows runner.
+
 ## Install and package
 
 Install into a staging prefix:

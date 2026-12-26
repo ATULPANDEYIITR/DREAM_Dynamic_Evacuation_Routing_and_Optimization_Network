@@ -71,6 +71,39 @@ jobs:
       - name: Check Python launcher and integration-test syntax
         run: python3 -m py_compile main.py tests/cli_json_smoke.py
 
+  build-and-test-windows:
+    name: Build and test (Windows / MSVC)
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 2
+
+      - name: Run unit and CLI integration tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Smoke-test CLI and native installation
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'build/Release/dream.exe'
+          $version = & $exe --version
+          if ($LASTEXITCODE -ne 0 -or $version -ne 'DREAM 1.2.0') { throw 'Unexpected DREAM version output.' }
+          & $exe --scenario examples/demo.dream --validate
+          if ($LASTEXITCODE -ne 0) { throw 'Scenario validation failed.' }
+          $jsonText = & $exe --scenario examples/demo.dream --json
+          if ($LASTEXITCODE -ne 0) { throw 'JSON planning command failed.' }
+          $report = $jsonText | ConvertFrom-Json
+          if ($report.summary.evacuated_people -ne 200) { throw 'Unexpected evacuation result.' }
+          cmake --install build --config Release --prefix "$PWD/stage"
+          if (-not (Test-Path 'stage/bin/dream.exe')) { throw 'Installed executable was not found.' }
+          cpack --config build/CPackConfig.cmake -C Release -G ZIP
+          $package = Get-ChildItem -Filter 'DREAM-1.2.0-Windows-*.zip' | Select-Object -First 1
+          if (-not $package) { throw 'Windows ZIP package was not generated.' }
   publish-release:
     name: Create backup and release tags
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release:')
