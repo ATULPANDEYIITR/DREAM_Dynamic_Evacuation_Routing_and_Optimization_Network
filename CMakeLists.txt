@@ -19,6 +19,11 @@ endif()
 
 add_executable(dream main.cpp)
 target_link_libraries(dream PRIVATE dream_core)
+if(MSVC)
+    target_compile_options(dream PRIVATE /W4 /WX /permissive-)
+else()
+    target_compile_options(dream PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+endif()
 target_compile_definitions(dream PRIVATE DREAM_VERSION="${PROJECT_VERSION}")
 
 if(BUILD_TESTING)
