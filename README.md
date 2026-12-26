@@ -1,6 +1,6 @@
 # DREAM: Dynamic Evacuation Routing and Optimization Network
 
-DREAM 1.2.0 (unreleased) is a C++17 command-line planning tool for capacity-aware evacuation routing. It models origins, road intersections, shelters, road travel times, road throughput limits, closures, and congestion. Its min-cost maximum-flow solver first maximizes the number of people evacuated, then minimizes total person-minutes, and reports demand that cannot be assigned with the available network capacity.
+DREAM 1.3.0 (unreleased) is a C++17 command-line planning tool for capacity-aware evacuation routing. It models origins, road intersections, shelters, road travel times, road throughput limits, closures, and congestion. Its min-cost maximum-flow solver first maximizes the number of people evacuated, then minimizes total person-minutes, and reports demand that cannot be assigned with the available network capacity.
 
 > **Operational safety:** DREAM is a planning and demonstration tool, not a certified emergency-management system. Its flow solution is globally optimal only for the static mathematical model described below. It does not model time windows, live traffic updates during a run, hazard spread, vehicle fleets, turn restrictions, or population-specific needs. Do not use its output as the sole basis for a real evacuation, dispatch, road closure, or life-safety decision. Real deployments require validated local data, independent verification, specialist review, fail-safe procedures, and exercises with the responsible authorities.
 
@@ -176,6 +176,20 @@ For each planning run, DREAM builds a min-cost maximum-flow network. A super-sou
 
 For the static model supplied in a scenario, the solver first finds a maximum feasible evacuation flow and then a minimum-cost solution among flows of that maximum size. The cost is total person-minutes (people multiplied by their route travel minutes), and each road's capacity is shared across both directions. This optimality claim applies only to that model and its input data. The application does not model time-expanded traffic, turn restrictions, vehicle fleets, population vulnerability, hazard spread, uncertainty, or live sensor feeds. Road and shelter capacities are totals for one planning run, not rates per hour. Refresh the scenario and updates before each new run.
 
+## Geospatial input and route export
+
+DREAM 1.3.0 can read geographic networks from GeoJSON while keeping the existing min-cost maximum-flow engine unchanged. GeoJSON Point features define origins, intersections, and shelters; LineString features define roads with shared capacity and travel cost metadata. The importer validates WGS84 coordinates, node references, geometry endpoints, and capacity values. It can derive a road's travel time from its geodesic LineString length and a supplied constant speed.
+
+Run the geographic sample:
+
+    ./build/dream --geojson examples/demo.geojson --validate
+    ./build/dream --geojson examples/demo.geojson --json
+    ./build/dream --geojson examples/demo.geojson --close-edge O1 J1 --export-geojson reports/evacuation-plan.geojson
+
+The GeoJSON export contains the input nodes and roads plus a LineString for each optimized evacuation allocation. It is suitable for viewing in GIS software that supports GeoJSON. The bundled example uses synthetic schematic coordinates, not surveyed road data. DREAM does not download maps, geocode addresses, infer roads, or provide live traffic.
+
+See [docs/GEOJSON_FORMAT.md](docs/GEOJSON_FORMAT.md) for the input profile, field definitions, endpoint checks, and model limitations.
+
 ## Benchmark
 
 The optional synthetic-grid benchmark measures network construction and min-cost maximum-flow optimization separately. It uses four origins, four shelters, and an open rectangular road grid. It requires no external packages or live data.
@@ -240,9 +254,9 @@ The installation includes the executable, sample scenario, README, changelog, an
 Build and run the optional non-root CLI image:
 
 ```bash
-docker build -t dream:1.2.0 .
-docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:1.2.0 --version
-docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:1.2.0 --scenario examples/demo.dream --json
+docker build -t dream:1.3.0 .
+docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:1.3.0 --version
+docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:1.3.0 --scenario examples/demo.dream --json
 ```
 
 Mount scenario data read-only:
@@ -250,7 +264,7 @@ Mount scenario data read-only:
 ```bash
 docker run --rm \
   --mount type=bind,src="$PWD/scenarios",dst=/scenarios,readonly \
-  dream:1.2.0 --scenario /scenarios/incident.dream --json
+  dream:1.3.0 --scenario /scenarios/incident.dream --json
 ```
 
 The image runs as UID/GID 10001 and does not need network access at runtime. It is a one-shot CLI image, not an HTTP service. For file output, mount a deliberately writable reports directory and ensure the container user can write to it.

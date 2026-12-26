@@ -1,4 +1,5 @@
 #include "src/evacuation.hpp"
+#include "src/geojson.hpp"
 
 #include <cmath>
 #include <fstream>
@@ -8,6 +9,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <locale>
 #include <stdexcept>
 #include <string>
@@ -27,6 +29,9 @@ struct RoadUpdate {
 };
 struct Options {
     std::string scenario_path{"examples/demo.dream"};
+    std::string geojson_path;
+    std::string geojson_output_path;
+    bool scenario_explicit{false};
     std::vector<RoadUpdate> road_updates;
     bool help{false};
     bool version{false};
@@ -40,6 +45,8 @@ void printUsage(std::ostream& output) {
            << "Usage: dream [options]\n\n"
            << "Options:\n"
            << "  -s, --scenario FILE       Read a network scenario (default: examples/demo.dream)\n"
+           << "      --geojson FILE        Read a geographic GeoJSON FeatureCollection\n"
+           << "      --export-geojson FILE Export input network and optimized routes as GeoJSON\n"
            << "      --close-edge A B      Close an undirected road before planning (repeatable)\n"
            << "      --open-edge A B       Open an undirected road before planning (repeatable)\n"
            << "      --congestion A B N    Set a road travel-time multiplier (N >= 1; repeatable)\n"
@@ -82,11 +89,22 @@ Options parseArguments(int argc, char* argv[]) {
                 throw std::invalid_argument("--output requires a non-empty file path");
             }
             options.output_path = argv[++index];
+        } else if (argument == "--geojson") {
+            if (index + 1 >= argc || std::string(argv[index + 1]).empty()) {
+                throw std::invalid_argument("--geojson requires a non-empty file path");
+            }
+            options.geojson_path = argv[++index];
+        } else if (argument == "--export-geojson") {
+            if (index + 1 >= argc || std::string(argv[index + 1]).empty()) {
+                throw std::invalid_argument("--export-geojson requires a non-empty file path");
+            }
+            options.geojson_output_path = argv[++index];
         } else if (argument == "-s" || argument == "--scenario") {
-            if (index + 1 >= argc) {
-                throw std::invalid_argument(argument + " requires a file path");
+            if (index + 1 >= argc || std::string(argv[index + 1]).empty()) {
+                throw std::invalid_argument(argument + " requires a non-empty file path");
             }
             options.scenario_path = argv[++index];
+            options.scenario_explicit = true;
         } else if (argument == "--close-edge" || argument == "--open-edge") {
             if (index + 2 >= argc) {
                 throw std::invalid_argument(argument + " requires two node IDs");
@@ -105,6 +123,15 @@ Options parseArguments(int argc, char* argv[]) {
         } else {
             throw std::invalid_argument("unknown option: " + argument);
         }
+    }
+    if (!options.geojson_path.empty() && options.scenario_explicit) {
+        throw std::invalid_argument("--geojson cannot be combined with --scenario");
+    }
+    if (!options.geojson_output_path.empty() && options.geojson_path.empty()) {
+        throw std::invalid_argument("--export-geojson requires --geojson input");
+    }
+    if (options.validate_only && !options.geojson_output_path.empty()) {
+        throw std::invalid_argument("--export-geojson cannot be combined with --validate");
     }
     if (options.validate_only && options.json_output) {
         throw std::invalid_argument("--validate cannot be combined with --json");
@@ -243,6 +270,27 @@ void writeJsonFile(const std::string& output_path,
     if (!output) throw std::runtime_error("failed while writing JSON output file: " + output_path);
 }
 
+void writeGeoJsonFile(const std::string& output_path,
+                       const std::string& input_path,
+                       const dream::GeoNetwork& geographic_network,
+                       const dream::EvacuationResult& result) {
+    std::error_code error;
+    const std::filesystem::path input_file =
+        std::filesystem::weakly_canonical(std::filesystem::path(input_path), error);
+    if (error) throw std::runtime_error("cannot safely resolve input path: " + error.message());
+    const std::filesystem::path output_file =
+        std::filesystem::weakly_canonical(std::filesystem::path(output_path), error);
+    if (error) throw std::runtime_error("cannot safely resolve GeoJSON output path: " + error.message());
+    if (input_file == output_file) {
+        throw std::invalid_argument("GeoJSON output path must not overwrite the input network");
+    }
+    std::ofstream output(output_path, std::ios::binary | std::ios::trunc);
+    if (!output) throw std::runtime_error("cannot open GeoJSON output file: " + output_path);
+    dream::writeEvacuationGeoJson(output, geographic_network, result);
+    output.flush();
+    if (!output) throw std::runtime_error("failed while writing GeoJSON output file: " + output_path);
+}
+
 void printHumanReport(const std::string& scenario_path, const dream::EvacuationResult& result) {
     std::cout << "DREAM - Dynamic Evacuation Routing and Optimization Network\n"
               << "Scenario: " << scenario_path << "\n\n";
@@ -290,36 +338,71 @@ int main(int argc, char* argv[]) {
             return 0;
         }
 
-        std::ifstream scenario_file(options.scenario_path);
+        const bool use_geojson = !options.geojson_path.empty();
+        const std::string input_path = use_geojson ? options.geojson_path : options.scenario_path;
+        std::ifstream scenario_file(input_path, std::ios::binary);
         if (!scenario_file) {
-            throw std::runtime_error("cannot open scenario file: " + options.scenario_path);
+            throw std::runtime_error("cannot open network input file: " + input_path);
         }
-        dream::Network network = dream::loadScenario(scenario_file, options.scenario_path);
+
+        dream::Network scenario_network;
+        std::unique_ptr<dream::GeoNetwork> geographic_network;
+        dream::Network* network = nullptr;
+        if (use_geojson) {
+            geographic_network = std::make_unique<dream::GeoNetwork>(
+                dream::loadGeoJson(scenario_file, input_path));
+            network = &geographic_network->network;
+        } else {
+            scenario_network = dream::loadScenario(scenario_file, input_path);
+            network = &scenario_network;
+        }
+
         for (const auto& update : options.road_updates) {
             if (update.type == RoadUpdate::Type::Close) {
-                network.setRoadOpen(update.from, update.to, false);
+                network->setRoadOpen(update.from, update.to, false);
             } else if (update.type == RoadUpdate::Type::Open) {
-                network.setRoadOpen(update.from, update.to, true);
+                network->setRoadOpen(update.from, update.to, true);
             } else {
-                network.setCongestion(update.from, update.to, update.factor);
+                network->setCongestion(update.from, update.to, update.factor);
             }
         }
 
         if (options.validate_only) {
-            printValidationReport(network, options.scenario_path);
+            printValidationReport(*network, input_path);
             return 0;
         }
 
-        const dream::EvacuationResult result = network.planEvacuation();
+        const dream::EvacuationResult result = network->planEvacuation();
+
+        if (!options.geojson_output_path.empty()) {
+            if (!options.output_path.empty()) {
+                std::error_code error;
+                const std::filesystem::path json_path =
+                    std::filesystem::weakly_canonical(std::filesystem::path(options.output_path), error);
+                if (error) throw std::runtime_error("cannot safely resolve JSON output path: " + error.message());
+                const std::filesystem::path geojson_path =
+                    std::filesystem::weakly_canonical(std::filesystem::path(options.geojson_output_path), error);
+                if (error) throw std::runtime_error("cannot safely resolve GeoJSON output path: " + error.message());
+                if (json_path == geojson_path) {
+                    throw std::invalid_argument("JSON and GeoJSON output paths must be different");
+                }
+            }
+            if (!geographic_network) {
+                throw std::logic_error("GeoJSON output requested without a geographic input network");
+            }
+            writeGeoJsonFile(options.geojson_output_path, input_path, *geographic_network, result);
+            std::cerr << "GeoJSON plan written to " << options.geojson_output_path << '\n';
+        }
+
         if (options.json_output) {
             if (options.output_path.empty()) {
-                writeJsonReport(std::cout, options.scenario_path, result);
+                writeJsonReport(std::cout, input_path, result);
             } else {
-                writeJsonFile(options.output_path, options.scenario_path, result);
+                writeJsonFile(options.output_path, input_path, result);
                 std::cerr << "JSON report written to " << options.output_path << '\n';
             }
         } else {
-            printHumanReport(options.scenario_path, result);
+            printHumanReport(input_path, result);
         }
         return 0;
     } catch (const std::exception& error) {

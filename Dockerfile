@@ -21,6 +21,7 @@ RUN groupadd --gid 10001 dream \
 
 COPY --from=builder /build/dream /usr/local/bin/dream
 COPY examples/demo.dream /opt/dream/examples/demo.dream
+COPY examples/demo.geojson /opt/dream/examples/demo.geojson
 WORKDIR /opt/dream
 
 USER 10001:10001

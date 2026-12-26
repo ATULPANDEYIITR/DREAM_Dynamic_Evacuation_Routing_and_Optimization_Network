@@ -2,6 +2,18 @@
 
 All notable project changes are recorded here.
 
+## [1.3.0] - 2026-12-26
+
+### Added
+- GeoJSON FeatureCollection input for geographic node and road networks, preserving the existing optimization engine.
+- WGS84 longitude/latitude validation, geodesic road-length calculation, endpoint alignment checks, and constant-speed travel-time derivation.
+- GeoJSON plan export containing source nodes, road geometries, and optimized evacuation-route LineStrings.
+- GeoJSON unit tests, CLI integration tests, a synthetic sample network, and a format guide.
+
+### Deployment and quality
+- Versioned the deployable CLI to 1.3.0 and extended Linux/GCC and Windows/MSVC CI to build and exercise the geographic workflow.
+- Added GeoJSON input and route-export checks to install and restricted-container smoke tests.
+
 ## [Unreleased]
 
 ### Added

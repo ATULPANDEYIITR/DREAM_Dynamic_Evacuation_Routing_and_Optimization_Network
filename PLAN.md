@@ -27,6 +27,10 @@ Build a C++17 command-line evacuation planner that assigns origin demand to shel
 - [x] Compile and smoke-test the optional benchmark target in GitHub Actions.
 - [x] Run benchmark CI on both 12-by-12 and 40-by-40 synthetic grids.
 - [x] Publish the v1.1.0 release and verify its tag, GitHub release, and release workflow.
+- [x] Add GeoJSON Point/LineString import with WGS84 validation and conversion into the unchanged optimizer network.
+- [x] Derive travel minutes from geodesic length and explicit constant road speed when no travel_minutes value is supplied.
+- [x] Export optimized allocations to route LineStrings while retaining source node and road features.
+- [x] Add GeoJSON unit, CLI, Linux container, Linux/GCC, and Windows/MSVC CI coverage.
 
 ## Prioritized milestones
 
@@ -35,6 +39,7 @@ Build a C++17 command-line evacuation planner that assigns origin demand to shel
 3. **Delivery:** CMake build, GitHub Actions CI, user documentation, change log, progress tracking, and clean ignore rules. Complete.
 4. **Release readiness:** backup-before-agent, v1.0.0, and v1.1.0 tags are verified; GitHub releases v1.0.0 and v1.1.0 are published. Complete.
 5. **Performance tooling:** reproducible synthetic-grid benchmark and CI smoke tests at 12-by-12 and 40-by-40. Complete; representative local-network benchmarking remains open.
+6. **Geospatial layer:** GeoJSON network import, WGS84 and geometry checks, optional speed-derived travel times, and route export around the existing solver. Implemented in DREAM 1.3.0; authoritative local map/data validation remains open.
 
 ## Engineering decisions
 
