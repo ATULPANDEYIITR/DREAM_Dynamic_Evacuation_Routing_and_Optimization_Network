@@ -6,8 +6,9 @@ All notable project changes are recorded here.
 
 ### Added
 
-- Optional synthetic-grid benchmark for separate network construction and optimization timings, with 12-by-12 and 40-by-40 GitHub Actions smoke/scaling runs.
-- CI validation of 4,000-person synthetic cases at both sizes, with zero unserved demand.
+- Machine-readable CLI output through `--json`, with a versioned report contract and JSON Schema.
+- CTest-driven end-to-end CLI checks for JSON serialization, escaped identifiers, scenario paths with spaces, and runtime road closures.
+- A documented output model so plans can be consumed by external tools without changing the dependency-free C++ planning core.
 
 ## [1.1.0] - 2026-12-22
 
@@ -23,7 +24,7 @@ Released as [DREAM v1.1.0](https://github.com/ATULPANDEYIITR/DREAM_Dynamic_Evacu
 
 ## [1.0.0] - 2026-12-22
 
-Initial functional release. The main-branch release workflow publishes the backup-before-agent tag at the original scaffold commit and the v1.0.0 GitHub release tag after CI passes.
+Initial functional release. The main-branch release workflow publishes the backup-before-agent tag at the original scaffold commit and the v1.0.0 release tag after CI passes.
 
 ### Added
 

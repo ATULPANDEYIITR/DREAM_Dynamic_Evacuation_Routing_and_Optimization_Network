@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ATULPANDEYIITR/DREAM_Dynamic_Evacuation_Routing_and_Optimization_Network/blob/main/docs/dream-output.schema.json",
+  "title": "DREAM evacuation plan report",
+  "description": "Machine-readable output emitted by the DREAM command-line application with --json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "application", "version", "scenario", "model", "summary", "allocations", "unserved_demand", "safety_notice"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0"},
+    "application": {"type": "string", "const": "DREAM"},
+    "version": {"type": "string", "minLength": 1},
+    "scenario": {"type": "string", "minLength": 1},
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["objective", "road_topology", "capacity_unit"],
+      "properties": {
+        "objective": {"type": "string", "const": "maximize_evacuated_people_then_minimize_total_person_minutes"},
+        "road_topology": {"type": "string", "const": "undirected_with_shared_bidirectional_capacity"},
+        "capacity_unit": {"type": "string", "const": "people_per_planning_run"}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requested_people", "evacuated_people", "unserved_people"],
+      "properties": {
+        "requested_people": {"type": "integer", "minimum": 0},
+        "evacuated_people": {"type": "integer", "minimum": 0},
+        "unserved_people": {"type": "integer", "minimum": 0}
+      }
+    },
+    "allocations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["origin_id", "shelter_id", "people", "travel_minutes", "path"],
+        "properties": {
+          "origin_id": {"type": "string", "minLength": 1},
+          "shelter_id": {"type": "string", "minLength": 1},
+          "people": {"type": "integer", "minimum": 1},
+          "travel_minutes": {"type": "number", "exclusiveMinimum": 0},
+          "path": {"type": "array", "minItems": 2, "items": {"type": "string", "minLength": 1}}
+        }
+      }
+    },
+    "unserved_demand": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}},
+    "safety_notice": {"type": "string", "minLength": 1}
+  }
+}

@@ -4,10 +4,11 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <sstream>
+#include <limits>
+#include <locale>
 #include <stdexcept>
 #include <string>
-#include <tuple>
+#include <utility>
 #include <vector>
 
 #ifndef DREAM_VERSION
@@ -15,7 +16,6 @@
 #endif
 
 namespace {
-
 struct RoadUpdate {
     enum class Type { Close, Open, Congestion };
     Type type;
@@ -23,12 +23,12 @@ struct RoadUpdate {
     std::string to;
     double factor{1.0};
 };
-
 struct Options {
     std::string scenario_path{"examples/demo.dream"};
     std::vector<RoadUpdate> road_updates;
     bool help{false};
     bool version{false};
+    bool json_output{false};
 };
 
 void printUsage(std::ostream& output) {
@@ -39,6 +39,7 @@ void printUsage(std::ostream& output) {
            << "      --close-edge A B      Close an undirected road before planning (repeatable)\n"
            << "      --open-edge A B       Open an undirected road before planning (repeatable)\n"
            << "      --congestion A B N    Set a road travel-time multiplier (N >= 1; repeatable)\n"
+           << "      --json                Write the plan as machine-readable JSON to stdout\n"
            << "  -h, --help                Show this help message\n"
            << "      --version             Show the program version\n\n"
            << "Road capacities and shelter capacities are measured in people per planning run.\n";
@@ -66,6 +67,8 @@ Options parseArguments(int argc, char* argv[]) {
             options.help = true;
         } else if (argument == "--version") {
             options.version = true;
+        } else if (argument == "--json") {
+            options.json_output = true;
         } else if (argument == "-s" || argument == "--scenario") {
             if (index + 1 >= argc) {
                 throw std::invalid_argument(argument + " requires a file path");
@@ -84,8 +87,7 @@ Options parseArguments(int argc, char* argv[]) {
             }
             const std::string from = argv[++index];
             const std::string to = argv[++index];
-            const double factor = parseFactor(argv[++index]);
-            options.road_updates.push_back({RoadUpdate::Type::Congestion, from, to, factor});
+            options.road_updates.push_back({RoadUpdate::Type::Congestion, from, to, parseFactor(argv[++index])});
         } else {
             throw std::invalid_argument("unknown option: " + argument);
         }
@@ -93,6 +95,120 @@ Options parseArguments(int argc, char* argv[]) {
     return options;
 }
 
+void writeJsonString(std::ostream& output, const std::string& value) {
+    static constexpr char hex_digits[] = "0123456789abcdef";
+    output.put('"');
+    for (const char raw_character : value) {
+        const auto character = static_cast<unsigned char>(raw_character);
+        switch (character) {
+            case '"': output << "\\\""; break;
+            case '\\': output << "\\\\"; break;
+            case '\b': output << "\\b"; break;
+            case '\f': output << "\\f"; break;
+            case '\n': output << "\\n"; break;
+            case '\r': output << "\\r"; break;
+            case '\t': output << "\\t"; break;
+            default:
+                if (character < 0x20U) {
+                    output << "\\u00" << hex_digits[(character >> 4U) & 0x0fU]
+                           << hex_digits[character & 0x0fU];
+                } else {
+                    output.put(static_cast<char>(character));
+                }
+                break;
+        }
+    }
+    output.put('"');
+}
+
+void writeJsonReport(std::ostream& output,
+                     const std::string& scenario_path,
+                     const dream::EvacuationResult& result) {
+    output.imbue(std::locale::classic());
+    output << std::setprecision(std::numeric_limits<double>::max_digits10)
+           << "{\n"
+           << "  \"schema_version\": \"1.0\",\n"
+           << "  \"application\": \"DREAM\",\n"
+           << "  \"version\": ";
+    writeJsonString(output, DREAM_VERSION);
+    output << ",\n  \"scenario\": ";
+    writeJsonString(output, scenario_path);
+    output << ",\n"
+           << "  \"model\": {\n"
+           << "    \"objective\": \"maximize_evacuated_people_then_minimize_total_person_minutes\",\n"
+           << "    \"road_topology\": \"undirected_with_shared_bidirectional_capacity\",\n"
+           << "    \"capacity_unit\": \"people_per_planning_run\"\n"
+           << "  },\n"
+           << "  \"summary\": {\n"
+           << "    \"requested_people\": " << result.total_demand << ",\n"
+           << "    \"evacuated_people\": " << result.evacuated << ",\n"
+           << "    \"unserved_people\": " << result.unserved() << "\n"
+           << "  },\n"
+           << "  \"allocations\": [";
+    for (std::size_t index = 0; index < result.allocations.size(); ++index) {
+        const auto& allocation = result.allocations[index];
+        output << (index == 0U ? "\n" : ",\n") << "    {\n" << "      \"origin_id\": ";
+        writeJsonString(output, allocation.origin_id);
+        output << ",\n      \"shelter_id\": ";
+        writeJsonString(output, allocation.shelter_id);
+        output << ",\n      \"people\": " << allocation.people
+               << ",\n      \"travel_minutes\": " << allocation.travel_minutes
+               << ",\n      \"path\": [";
+        for (std::size_t path_index = 0; path_index < allocation.path.size(); ++path_index) {
+            if (path_index > 0U) output << ", ";
+            writeJsonString(output, allocation.path[path_index]);
+        }
+        output << "]\n    }";
+    }
+    if (!result.allocations.empty()) output << '\n';
+    output << "  ],\n  \"unserved_demand\": {";
+    std::size_t unserved_index = 0U;
+    for (const auto& item : result.unserved_demand) {
+        output << (unserved_index == 0U ? "\n" : ",\n") << "    ";
+        writeJsonString(output, item.first);
+        output << ": " << item.second;
+        ++unserved_index;
+    }
+    if (unserved_index > 0U) output << '\n';
+    output << "  },\n"
+           << "  \"safety_notice\": "
+           << "\"Planning and demonstration tool only. Do not use this output as the sole basis for a real evacuation, dispatch, road closure, or life-safety decision.\"\n"
+           << "}\n";
+}
+
+void printHumanReport(const std::string& scenario_path, const dream::EvacuationResult& result) {
+    std::cout << "DREAM - Dynamic Evacuation Routing and Optimization Network\n"
+              << "Scenario: " << scenario_path << "\n\n";
+    if (result.allocations.empty()) {
+        std::cout << "No feasible evacuation route was found.\n";
+    } else {
+        std::cout << "Planned allocations\n-------------------\n";
+        for (const auto& allocation : result.allocations) {
+            std::cout << allocation.origin_id << " -> " << allocation.shelter_id
+                      << " | people: " << allocation.people
+                      << " | travel: " << std::fixed << std::setprecision(2)
+                      << allocation.travel_minutes << " min\n  Path: ";
+            for (std::size_t index = 0; index < allocation.path.size(); ++index) {
+                if (index > 0) std::cout << " -> ";
+                std::cout << allocation.path[index];
+            }
+            std::cout << '\n';
+        }
+    }
+    std::cout << "\nSummary\n-------\n"
+              << "Requested people: " << result.total_demand << '\n'
+              << "Evacuated:        " << result.evacuated << '\n'
+              << "Unserved:         " << result.unserved() << '\n';
+    if (!result.unserved_demand.empty()) {
+        std::cout << "Unserved demand by origin:\n";
+        for (const auto& item : result.unserved_demand) {
+            std::cout << "  " << item.first << ": " << item.second << '\n';
+        }
+    }
+    std::cout << "\nPlanning note: the solver maximizes evacuated demand first, then minimizes\n"
+              << "total person-minutes within the static network model. It is decision support,\n"
+              << "not a certified emergency-response instruction.\n";
+}
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -123,43 +239,11 @@ int main(int argc, char* argv[]) {
         }
 
         const dream::EvacuationResult result = network.planEvacuation();
-        std::cout << "DREAM - Dynamic Evacuation Routing and Optimization Network\n"
-                  << "Scenario: " << options.scenario_path << "\n\n";
-
-        if (result.allocations.empty()) {
-            std::cout << "No feasible evacuation route was found.\n";
+        if (options.json_output) {
+            writeJsonReport(std::cout, options.scenario_path, result);
         } else {
-            std::cout << "Planned allocations\n"
-                      << "-------------------\n";
-            for (const auto& allocation : result.allocations) {
-                std::cout << allocation.origin_id << " -> " << allocation.shelter_id
-                          << " | people: " << allocation.people
-                          << " | travel: " << std::fixed << std::setprecision(2)
-                          << allocation.travel_minutes << " min\n"
-                          << "  Path: ";
-                for (std::size_t index = 0; index < allocation.path.size(); ++index) {
-                    if (index > 0) {
-                        std::cout << " -> ";
-                    }
-                    std::cout << allocation.path[index];
-                }
-                std::cout << '\n';
-            }
+            printHumanReport(options.scenario_path, result);
         }
-
-        std::cout << "\nSummary\n-------\n"
-                  << "Requested people: " << result.total_demand << '\n'
-                  << "Evacuated:        " << result.evacuated << '\n'
-                  << "Unserved:         " << result.unserved() << '\n';
-        if (!result.unserved_demand.empty()) {
-            std::cout << "Unserved demand by origin:\n";
-            for (const auto& item : result.unserved_demand) {
-                std::cout << "  " << item.first << ": " << item.second << '\n';
-            }
-        }
-        std::cout << "\nPlanning note: the solver maximizes evacuated demand first, then minimizes\n"
-                  << "total person-minutes within the static network model. It is decision support,\n"
-                  << "not a certified emergency-response instruction.\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "error: " << error.what() << "\n\n";
