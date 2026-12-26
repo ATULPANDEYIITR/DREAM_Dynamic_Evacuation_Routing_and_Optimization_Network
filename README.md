@@ -233,7 +233,7 @@ Generate distributable ZIP and TGZ packages:
 cpack --config build/release/CPackConfig.cmake
 ```
 
-The installation includes the executable, sample scenario, README, changelog, and documentation/schema files.
+The installation includes the executable, sample scenario, README, changelog, and documentation/schema files. CI also retains Linux TGZ/ZIP and Windows ZIP packages as workflow artifacts; the tagged release workflow attaches both platforms' packages to the GitHub Release after Linux and Windows validation pass.
 
 ## Container deployment
 

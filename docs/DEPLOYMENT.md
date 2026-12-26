@@ -69,7 +69,7 @@ Generate ZIP and TGZ packages:
 cpack --config build/release/CPackConfig.cmake
 ```
 
-The package contains the CLI, sample scenario, README, changelog, scenario-format guide, JSON output contract, and JSON Schema.
+The package contains the CLI, sample scenario, README, changelog, scenario-format guide, JSON output contract, JSON Schema, and deployment guide. On a tagged release commit to main, CI publishes Linux TGZ/ZIP and Windows ZIP archives as GitHub Release assets after both platform jobs pass.
 
 ## Container build and run
 

@@ -104,10 +104,18 @@ jobs:
           cpack --config build/CPackConfig.cmake -C Release -G ZIP
           $package = Get-ChildItem -Filter 'DREAM-1.2.0-Windows-*.zip' | Select-Object -First 1
           if (-not $package) { throw 'Windows ZIP package was not generated.' }
+      - name: Publish Windows package as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dream-1.2.0-windows-package
+          path: DREAM-1.2.0-Windows-*.zip
+          if-no-files-found: error
+          retention-days: 30
+
   publish-release:
     name: Create backup and release tags
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release:')
-    needs: build-and-test
+    needs: [build-and-test, build-and-test-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -177,8 +185,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: dream-1.2.0-linux-packages
-          path: release-assets
+          path: release-assets/linux
 
+      - name: Download Windows release package
+        uses: actions/download-artifact@v4
+        with:
+          name: dream-1.2.0-windows-package
+          path: release-assets/windows
       - name: Attach release packages
         env:
           GH_TOKEN: ${{ github.token }}
@@ -186,4 +199,4 @@ jobs:
           RELEASE_TAG: ${{ steps.create_tags.outputs.release_tag }}
         run: |
           set -euo pipefail
-          gh release upload "${RELEASE_TAG}" release-assets/* --repo "${REPOSITORY}" --clobber
+          gh release upload "${RELEASE_TAG}" release-assets/linux/* release-assets/windows/* --repo "${REPOSITORY}" --clobber

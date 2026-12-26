@@ -12,7 +12,7 @@ All notable project changes are recorded here.
 - Scenario preflight validation with node, road, origin, shelter, and demand summaries.
 - JSON report file export with a guard against overwriting the input scenario.
 - CMake install rules, Release/benchmark presets, CPack ZIP/TGZ packaging, and a non-root container image.
-- CI checks for validation, staged installation, archive contents, and container execution.
+- CI checks for validation, staged installation, Linux TGZ/ZIP and Windows ZIP packages, restricted container execution, and cross-platform smoke tests.
 
 ## [1.1.0] - 2026-12-22
 
