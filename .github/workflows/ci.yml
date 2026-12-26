@@ -95,9 +95,9 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $version -ne 'DREAM 1.2.0') { throw 'Unexpected DREAM version output.' }
           & $exe --scenario examples/demo.dream --validate
           if ($LASTEXITCODE -ne 0) { throw 'Scenario validation failed.' }
-          $jsonText = & $exe --scenario examples/demo.dream --json
+          $jsonText = (& $exe --scenario examples/demo.dream --json | Out-String)
           if ($LASTEXITCODE -ne 0) { throw 'JSON planning command failed.' }
-          $report = $jsonText | ConvertFrom-Json
+          $report = ConvertFrom-Json -InputObject $jsonText
           if ($report.summary.evacuated_people -ne 200) { throw 'Unexpected evacuation result.' }
           cmake --install build --config Release --prefix "$PWD/stage"
           if (-not (Test-Path 'stage/bin/dream.exe')) { throw 'Installed executable was not found.' }
