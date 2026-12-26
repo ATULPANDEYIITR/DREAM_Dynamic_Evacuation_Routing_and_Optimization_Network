@@ -8,6 +8,10 @@ DREAM can emit a machine-readable evacuation plan with:
 
 The command writes exactly one JSON document to standard output. Diagnostics remain on standard error. A successful plan exits with status 0; invalid options, unreadable scenarios, invalid scenario data, and planning errors return a non-zero status.
 
+## Scenario preflight
+
+Run `dream --scenario FILE --validate` to parse the scenario, apply the requested runtime road updates, and report node, road, origin, shelter, and total-demand counts without running the optimizer. This is a format/configuration check, not a data-quality or operational safety certification. `--validate` cannot be combined with `--json` or `--output`.
+
 ## Contract versioning
 
 - schema_version identifies the JSON data contract and is currently 1.0.

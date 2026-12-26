@@ -12,9 +12,12 @@ DREAM 1.2.0 (unreleased) is a C++17 command-line planning tool for capacity-awar
 - Runtime road closures and reopenings without editing the scenario file.
 - Origin demand, shelter capacity, and shared road throughput constraints.
 - Deterministic allocation order and explicit reporting of unserved demand.
-- Strict scenario validation with source file and line-number error messages.
+- Strict scenario parsing with source file and line-number error messages.
+- Scenario preflight validation and summary counts without running the optimizer.
 - Human-readable terminal reports and versioned machine-readable JSON output.
 - Published JSON Schema for validating and integrating plan reports.
+- JSON report export to a file, with protection against overwriting the input scenario.
+- CMake presets, native install rules, ZIP/TGZ packages, and an optional non-root Docker image.
 - Standard-library-only C++17 implementation, CMake build, and CTest tests.
 - Optional Python launcher that configures/builds with CMake and starts the C++ executable.
 
@@ -91,6 +94,14 @@ Use a different scenario:
 ./build/dream --scenario examples/demo.dream
 ```
 
+Validate a scenario and any supplied road updates without running the optimizer:
+
+```bash
+./build/dream --scenario examples/demo.dream --validate
+```
+
+Preflight reports node, road, origin, shelter, and total-demand counts. It checks format and configured updates, not the accuracy or safety of the input data.
+
 Apply dynamic road updates for one planning run. Updates are applied in command-line order:
 
 ```bash
@@ -116,7 +127,13 @@ The JSON report contains a schema version, application and executable versions, 
 ./build/dream --scenario examples/demo.dream --json | python -m json.tool
 ```
 
-Errors continue to go to standard error and use a non-zero exit code. The output contract is documented in [docs/JSON_OUTPUT.md](docs/JSON_OUTPUT.md), and the schema is [docs/dream-output.schema.json](docs/dream-output.schema.json). The schema version changes only when the JSON contract requires a breaking change; the executable version is reported separately.
+Save a JSON report to a file. DREAM refuses an output path that resolves to the input scenario, preventing accidental loss of the source data:
+
+```bash
+./build/dream --scenario examples/demo.dream --json --output reports/evacuation-plan.json
+```
+
+The parent output directory must already exist. The report is saved at the requested path; the success message is written to standard error. Errors continue to go to standard error and use a non-zero exit code. The output contract is documented in [docs/JSON_OUTPUT.md](docs/JSON_OUTPUT.md), and the schema is [docs/dream-output.schema.json](docs/dream-output.schema.json). The schema version changes only when the JSON contract requires a breaking change; the executable version is reported separately.
 
 ## Scenario configuration
 
@@ -147,6 +164,8 @@ DREAM has no environment-based configuration. The network is supplied through th
 - tests/test_evacuation.cpp: dependency-free C++ unit test executable registered with CTest.
 - tests/cli_json_smoke.py: end-to-end CLI test for JSON output and runtime updates.
 - docs/dream-output.schema.json: JSON Schema for the machine-readable report.
+- docs/DEPLOYMENT.md: native build, package, container, and operational deployment guidance.
+- CMakePresets.json, Dockerfile, and .dockerignore: repeatable build and non-root container setup.
 - examples/demo.dream: sample two-origin, two-shelter network.
 - main.py: optional build-and-run convenience launcher; the routing engine remains implemented in C++.
 - benchmarks/benchmark_planner.cpp: optional synthetic-grid benchmark, enabled with DREAM_BUILD_BENCHMARKS=ON.
@@ -184,9 +203,59 @@ cmake --build build-bench --config Release --target dream_benchmark
 
 Dimensions must be between 5 and 80. CI runs both 12-by-12 and 40-by-40 grids as smoke/scaling checks. The output reports node and road counts, requested and evacuated people, route allocations, network build time, optimization time, and total person-minutes. Use identical hardware, compiler, build type, and dimensions when comparing changes. This benchmark is a reproducibility aid, not a service-level target or a substitute for testing representative local networks.
 
-## Deployment
+## Build presets and installation
 
-DREAM is a local command-line application. No hosted service or deployment target is configured or required by this repository. For controlled operational use, package a reviewed build with a validated scenario and the responsible organization's procedures; do not expose it as a public service without a separate security, reliability, and operational design.
+Use the checked-in CMake presets for a consistent Release build:
+
+```bash
+cmake --preset release
+cmake --build --preset release
+ctest --preset release
+```
+
+Build with the optional benchmark target:
+
+```bash
+cmake --preset benchmarks
+cmake --build --preset benchmarks
+ctest --preset benchmarks
+```
+
+Install to a staging directory:
+
+```bash
+cmake --install build/release --prefix ./stage
+```
+
+Generate distributable ZIP and TGZ packages:
+
+```bash
+cpack --config build/release/CPackConfig.cmake
+```
+
+The installation includes the executable, sample scenario, README, changelog, and documentation/schema files.
+
+## Container deployment
+
+Build and run the optional non-root CLI image:
+
+```bash
+docker build -t dream:1.2.0 .
+docker run --rm dream:1.2.0 --version
+docker run --rm dream:1.2.0 --scenario examples/demo.dream --json
+```
+
+Mount scenario data read-only:
+
+```bash
+docker run --rm \
+  --mount type=bind,src="$PWD/scenarios",dst=/scenarios,readonly \
+  dream:1.2.0 --scenario /scenarios/incident.dream --json
+```
+
+The image runs as UID/GID 10001 and does not need network access at runtime. It is a one-shot CLI image, not an HTTP service. For file output, mount a deliberately writable reports directory and ensure the container user can write to it.
+
+For native and container deployment procedures, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). A successful package or container build does not certify the plan for emergency operations. Real use still requires validated local data, independent specialist review, fail-safe procedures, and exercises with the responsible authorities.
 
 ## Troubleshooting
 

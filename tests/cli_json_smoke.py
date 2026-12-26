@@ -101,9 +101,41 @@ def main() -> int:
         if closed_report["allocations"] != [] or closed_report["unserved_demand"] != {origin_id: 7}:
             raise AssertionError("Closed-road report must expose unserved demand and no allocations")
 
+        validation_output = run([executable, "--scenario", str(scenario), "--validate"])
+        if "Scenario validation passed" not in validation_output.stdout:
+            raise AssertionError("Preflight validation should confirm a valid scenario")
+        if "Requested people: 7" not in validation_output.stdout:
+            raise AssertionError("Preflight validation should report total origin demand")
+
+        output_file = Path(temporary_directory) / "evacuation report.json"
+        write_result = run([executable, "--scenario", str(scenario), "--json", "--output", str(output_file)])
+        if write_result.stdout:
+            raise AssertionError("File export must not mix status text into standard output")
+        if "JSON report written to" not in write_result.stderr:
+            raise AssertionError("File export should confirm its destination on standard error")
+        saved_report = json.loads(output_file.read_text(encoding="utf-8"))
+        if saved_report["summary"]["evacuated_people"] != 7:
+            raise AssertionError("Saved JSON report does not contain the plan")
+
+        source_before = scenario.read_text(encoding="utf-8")
+        overwrite_result = run([executable, "--scenario", str(scenario), "--json", "--output", str(scenario)], expected_code=2)
+        if "must not overwrite the scenario file" not in overwrite_result.stderr:
+            raise AssertionError("CLI must reject report paths that point to the scenario")
+        if scenario.read_text(encoding="utf-8") != source_before:
+            raise AssertionError("Rejected report export must leave scenario data untouched")
+
+        invalid_scenario = Path(temporary_directory) / "invalid.dream"
+        invalid_scenario.write_text('NODE O "Origin" ORIGIN 0 0\nNODE S "Shelter" SHELTER 0 1\n', encoding="utf-8")
+        invalid_result = run([executable, "--scenario", str(invalid_scenario), "--validate"], expected_code=2)
+        if "positive demand" not in invalid_result.stderr:
+            raise AssertionError("Preflight validation must reject invalid origin demand")
+
+        run([executable, "--scenario", str(scenario), "--validate", "--json"], expected_code=2)
+        run([executable, "--scenario", str(scenario), "--output", str(output_file)], expected_code=2)
+
         help_output = run([executable, "--help"])
-        if "--json" not in help_output.stdout:
-            raise AssertionError("CLI help must document --json")
+        if "--json" not in help_output.stdout or "--validate" not in help_output.stdout or "--output" not in help_output.stdout:
+            raise AssertionError("CLI help must document JSON, validation, and file export options")
         version_output = run([executable, "--version"])
         if version_output.stdout.strip() != "DREAM 1.2.0":
             raise AssertionError(f"Unexpected --version output: {version_output.stdout!r}")

@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.20)
 project(DREAM VERSION 1.2.0 DESCRIPTION "Dynamic evacuation routing and optimization network" LANGUAGES CXX)
 
 include(CTest)
+include(GNUInstallDirs)
 
 option(DREAM_BUILD_BENCHMARKS "Build the optional synthetic-grid performance benchmark" OFF)
 
@@ -40,6 +41,30 @@ if(BUILD_TESTING)
         )
     endif()
 endif()
+
+install(TARGETS dream
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+install(FILES examples/demo.dream
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/dream/examples
+)
+install(FILES
+    README.md
+    CHANGELOG.md
+    docs/SCENARIO_FORMAT.md
+    docs/JSON_OUTPUT.md
+    docs/dream-output.schema.json
+    docs/DEPLOYMENT.md
+    DESTINATION ${CMAKE_INSTALL_DOCDIR}
+)
+
+set(CPACK_PACKAGE_NAME "DREAM")
+set(CPACK_PACKAGE_VENDOR "ATULPANDEYIITR")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Capacity-aware evacuation routing and optimization tool")
+set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+set(CPACK_PACKAGE_FILE_NAME "DREAM-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
+set(CPACK_GENERATOR "ZIP;TGZ")
+include(CPack)
 
 if(DREAM_BUILD_BENCHMARKS)
     add_executable(dream_benchmark benchmarks/benchmark_planner.cpp)

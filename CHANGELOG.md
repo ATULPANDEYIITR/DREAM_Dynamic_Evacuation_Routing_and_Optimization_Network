@@ -9,6 +9,10 @@ All notable project changes are recorded here.
 - Machine-readable CLI output through `--json`, with a versioned report contract and JSON Schema.
 - CTest-driven end-to-end CLI checks for JSON serialization, escaped identifiers, scenario paths with spaces, and runtime road closures.
 - A documented output model so plans can be consumed by external tools without changing the dependency-free C++ planning core.
+- Scenario preflight validation with node, road, origin, shelter, and demand summaries.
+- JSON report file export with a guard against overwriting the input scenario.
+- CMake install rules, Release/benchmark presets, CPack ZIP/TGZ packaging, and a non-root container image.
+- CI checks for validation, staged installation, archive contents, and container execution.
 
 ## [1.1.0] - 2026-12-22
 

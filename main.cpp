@@ -2,6 +2,9 @@
 
 #include <cmath>
 #include <fstream>
+#include <filesystem>
+#include <cstdint>
+#include <system_error>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -29,6 +32,8 @@ struct Options {
     bool help{false};
     bool version{false};
     bool json_output{false};
+    bool validate_only{false};
+    std::string output_path;
 };
 
 void printUsage(std::ostream& output) {
@@ -39,7 +44,9 @@ void printUsage(std::ostream& output) {
            << "      --close-edge A B      Close an undirected road before planning (repeatable)\n"
            << "      --open-edge A B       Open an undirected road before planning (repeatable)\n"
            << "      --congestion A B N    Set a road travel-time multiplier (N >= 1; repeatable)\n"
-           << "      --json                Write the plan as machine-readable JSON to stdout\n"
+           << "      --json                Write the plan as machine-readable JSON\n"
+           << "      --output FILE         Save JSON output to a file (requires --json)\n"
+           << "      --validate            Validate the scenario and updates without planning\n"
            << "  -h, --help                Show this help message\n"
            << "      --version             Show the program version\n\n"
            << "Road capacities and shelter capacities are measured in people per planning run.\n";
@@ -69,6 +76,13 @@ Options parseArguments(int argc, char* argv[]) {
             options.version = true;
         } else if (argument == "--json") {
             options.json_output = true;
+        } else if (argument == "--validate") {
+            options.validate_only = true;
+        } else if (argument == "--output") {
+            if (index + 1 >= argc || std::string(argv[index + 1]).empty()) {
+                throw std::invalid_argument("--output requires a non-empty file path");
+            }
+            options.output_path = argv[++index];
         } else if (argument == "-s" || argument == "--scenario") {
             if (index + 1 >= argc) {
                 throw std::invalid_argument(argument + " requires a file path");
@@ -91,6 +105,15 @@ Options parseArguments(int argc, char* argv[]) {
         } else {
             throw std::invalid_argument("unknown option: " + argument);
         }
+    }
+    if (options.validate_only && options.json_output) {
+        throw std::invalid_argument("--validate cannot be combined with --json");
+    }
+    if (options.validate_only && !options.output_path.empty()) {
+        throw std::invalid_argument("--output cannot be combined with --validate");
+    }
+    if (!options.output_path.empty() && !options.json_output) {
+        throw std::invalid_argument("--output requires --json");
     }
     return options;
 }
@@ -176,6 +199,50 @@ void writeJsonReport(std::ostream& output,
            << "}\n";
 }
 
+void printValidationReport(const dream::Network& network, const std::string& scenario_path) {
+    std::size_t origin_count = 0U;
+    std::size_t shelter_count = 0U;
+    std::int64_t total_demand = 0;
+    for (const auto& node : network.nodes()) {
+        if (node.type == dream::NodeType::Origin) {
+            ++origin_count;
+            if (total_demand > std::numeric_limits<std::int64_t>::max() - node.demand) {
+                throw std::overflow_error("total evacuation demand exceeds the supported range");
+            }
+            total_demand += node.demand;
+        } else if (node.type == dream::NodeType::Shelter) {
+            ++shelter_count;
+        }
+    }
+    std::cout << "Scenario validation passed\n"
+              << "Scenario: " << scenario_path << '\n'
+              << "Nodes: " << network.nodes().size() << '\n'
+              << "Roads: " << network.roads().size() << '\n'
+              << "Origins: " << origin_count << '\n'
+              << "Shelters: " << shelter_count << '\n'
+              << "Requested people: " << total_demand << '\n';
+}
+
+void writeJsonFile(const std::string& output_path,
+                   const std::string& scenario_path,
+                   const dream::EvacuationResult& result) {
+    std::error_code error;
+    const std::filesystem::path scenario_file =
+        std::filesystem::weakly_canonical(std::filesystem::path(scenario_path), error);
+    if (error) throw std::runtime_error("cannot safely resolve scenario path: " + error.message());
+    const std::filesystem::path report_file =
+        std::filesystem::weakly_canonical(std::filesystem::path(output_path), error);
+    if (error) throw std::runtime_error("cannot safely resolve output path: " + error.message());
+    if (scenario_file == report_file) {
+        throw std::invalid_argument("output path must not overwrite the scenario file");
+    }
+    std::ofstream output(output_path, std::ios::binary | std::ios::trunc);
+    if (!output) throw std::runtime_error("cannot open JSON output file: " + output_path);
+    writeJsonReport(output, scenario_path, result);
+    output.flush();
+    if (!output) throw std::runtime_error("failed while writing JSON output file: " + output_path);
+}
+
 void printHumanReport(const std::string& scenario_path, const dream::EvacuationResult& result) {
     std::cout << "DREAM - Dynamic Evacuation Routing and Optimization Network\n"
               << "Scenario: " << scenario_path << "\n\n";
@@ -238,9 +305,19 @@ int main(int argc, char* argv[]) {
             }
         }
 
+        if (options.validate_only) {
+            printValidationReport(network, options.scenario_path);
+            return 0;
+        }
+
         const dream::EvacuationResult result = network.planEvacuation();
         if (options.json_output) {
-            writeJsonReport(std::cout, options.scenario_path, result);
+            if (options.output_path.empty()) {
+                writeJsonReport(std::cout, options.scenario_path, result);
+            } else {
+                writeJsonFile(options.output_path, options.scenario_path, result);
+                std::cerr << "JSON report written to " << options.output_path << '\n';
+            }
         } else {
             printHumanReport(options.scenario_path, result);
         }

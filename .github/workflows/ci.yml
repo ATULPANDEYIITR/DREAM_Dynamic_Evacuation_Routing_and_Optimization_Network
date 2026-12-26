@@ -32,7 +32,25 @@ jobs:
           test "$(./build/dream --version)" = "DREAM 1.2.0"
           ./build/dream --help
           ./build/dream --scenario examples/demo.dream
+          ./build/dream --scenario examples/demo.dream --validate
           ./build/dream --scenario examples/demo.dream --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["application"] == "DREAM"; assert d["summary"]["requested_people"] == 200'
+
+      - name: Verify installable package
+        run: |
+          cmake --install build --prefix "$PWD/stage"
+          test -x stage/bin/dream
+          test -f stage/share/dream/examples/demo.dream
+          test -f stage/share/doc/DREAM/DEPLOYMENT.md
+          cpack --config build/CPackConfig.cmake -G TGZ
+          test -f DREAM-1.2.0-Linux-x86_64.tar.gz
+          tar -tzf DREAM-1.2.0-Linux-x86_64.tar.gz | grep -q "bin/dream"
+
+      - name: Build and smoke-test non-root container
+        run: |
+          docker build --tag dream:ci .
+          test "$(docker run --rm dream:ci --version)" = "DREAM 1.2.0"
+          docker run --rm dream:ci --scenario examples/demo.dream --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["summary"]["evacuated_people"] == 200'
+          test "$(docker image inspect dream:ci --format '{{.Config.User}}')" = "10001:10001"
 
       - name: Smoke test synthetic-grid benchmarks
         run: |
