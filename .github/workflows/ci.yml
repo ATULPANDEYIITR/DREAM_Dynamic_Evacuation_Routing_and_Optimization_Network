@@ -50,8 +50,8 @@ jobs:
       - name: Build and smoke-test non-root container
         run: |
           docker build --tag dream:ci .
-          test "$(docker run --rm dream:ci --version)" = "DREAM 1.2.0"
-          docker run --rm dream:ci --scenario examples/demo.dream --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["summary"]["evacuated_people"] == 200'
+          test "$(docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:ci --version)" = "DREAM 1.2.0"
+          docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:ci --scenario examples/demo.dream --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["summary"]["evacuated_people"] == 200'
           test "$(docker image inspect dream:ci --format '{{.Config.User}}')" = "10001:10001"
 
       - name: Publish build packages as workflow artifacts

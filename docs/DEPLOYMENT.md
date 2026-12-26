@@ -82,20 +82,21 @@ docker build --tag dream:1.2.0 .
 Confirm the executable and non-root runtime identity:
 
 ```bash
-docker run --rm dream:1.2.0 --version
+docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:1.2.0 --version
 docker image inspect dream:1.2.0 --format '{{.Config.User}}'
 ```
 
 Run the bundled example:
 
 ```bash
-docker run --rm dream:1.2.0 --scenario examples/demo.dream --json
+docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:1.2.0 --scenario examples/demo.dream --json
 ```
 
 Mount external scenario data read-only:
 
 ```bash
 docker run --rm \
+  --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true \
   --mount type=bind,src="$PWD/scenarios",dst=/scenarios,readonly \
   dream:1.2.0 --scenario /scenarios/incident.dream --json
 ```
@@ -106,7 +107,7 @@ For PowerShell, use an absolute path in the mount source:
 docker run --rm --mount "type=bind,src=$((Resolve-Path .\scenarios).Path),dst=/scenarios,readonly" dream:1.2.0 --scenario /scenarios/incident.dream --json
 ```
 
-The container does not need network access to plan. It runs as UID/GID 10001. Prefer stdout output for JSON pipelines; for --output, mount an explicitly writable report directory and ensure the container UID can write to it.
+The container does not need network access to plan. It runs as UID/GID 10001. The recommended invocation uses a read-only root filesystem, no network, no Linux capabilities, and no-new-privileges. Prefer stdout output for JSON pipelines; for --output, mount an explicitly writable report directory and ensure the container UID can write to it.
 
 ## Operational deployment checklist
 

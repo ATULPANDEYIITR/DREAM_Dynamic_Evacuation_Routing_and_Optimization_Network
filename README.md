@@ -241,8 +241,8 @@ Build and run the optional non-root CLI image:
 
 ```bash
 docker build -t dream:1.2.0 .
-docker run --rm dream:1.2.0 --version
-docker run --rm dream:1.2.0 --scenario examples/demo.dream --json
+docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:1.2.0 --version
+docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:1.2.0 --scenario examples/demo.dream --json
 ```
 
 Mount scenario data read-only:
