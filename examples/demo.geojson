@@ -1,0 +1,94 @@
+{
+  "type": "FeatureCollection",
+  "name": "DREAM synthetic evacuation network",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [77.0000, 28.0000]},
+      "properties": {
+        "kind": "node", "id": "O1", "name": "North Ward Origin",
+        "node_type": "ORIGIN", "demand": 120, "shelter_capacity": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [77.0100, 28.0000]},
+      "properties": {
+        "kind": "node", "id": "O2", "name": "East Ward Origin",
+        "node_type": "ORIGIN", "demand": 80, "shelter_capacity": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [77.0050, 28.0050]},
+      "properties": {
+        "kind": "node", "id": "J1", "name": "Central Junction",
+        "node_type": "INTERSECTION", "demand": 0, "shelter_capacity": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [77.0050, 27.9950]},
+      "properties": {
+        "kind": "node", "id": "J2", "name": "South Junction",
+        "node_type": "INTERSECTION", "demand": 0, "shelter_capacity": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [77.0000, 28.0100]},
+      "properties": {
+        "kind": "node", "id": "S1", "name": "Civic Shelter",
+        "node_type": "SHELTER", "demand": 0, "shelter_capacity": 150
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [77.0100, 27.9900]},
+      "properties": {
+        "kind": "node", "id": "S2", "name": "Community Shelter",
+        "node_type": "SHELTER", "demand": 0, "shelter_capacity": 100
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "LineString", "coordinates": [[77.0000, 28.0000], [77.0050, 28.0050]]},
+      "properties": {
+        "kind": "road", "from": "O1", "to": "J1",
+        "capacity": 120, "travel_minutes": 5.0, "open": true, "congestion_factor": 1.0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "LineString", "coordinates": [[77.0100, 28.0000], [77.0050, 28.0050]]},
+      "properties": {
+        "kind": "road", "from": "O2", "to": "J1",
+        "capacity": 100, "travel_minutes": 5.5, "open": true, "congestion_factor": 1.0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "LineString", "coordinates": [[77.0050, 28.0050], [77.0000, 28.0100]]},
+      "properties": {
+        "kind": "road", "from": "J1", "to": "S1",
+        "capacity": 140, "travel_minutes": 4.0, "open": true, "congestion_factor": 1.0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "LineString", "coordinates": [[77.0050, 28.0050], [77.0050, 27.9950]]},
+      "properties": {
+        "kind": "road", "from": "J1", "to": "J2",
+        "capacity": 80, "travel_minutes": 3.5, "open": true, "congestion_factor": 1.0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "LineString", "coordinates": [[77.0050, 27.9950], [77.0100, 27.9900]]},
+      "properties": {
+        "kind": "road", "from": "J2", "to": "S2",
+        "capacity": 80, "travel_minutes": 4.5, "open": true, "congestion_factor": 1.0
+      }
+    }
+  ]
+}

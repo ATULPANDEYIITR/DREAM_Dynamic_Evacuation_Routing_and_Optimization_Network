@@ -1,6 +1,6 @@
 # DREAM progress
 
-Updated: 2026-12-22
+Updated: 2026-12-26
 
 ## Completed
 
@@ -61,3 +61,14 @@ Updated: 2026-12-22
 ## Environment limitation
 
 - A literal local clone was unavailable because outbound DNS resolution for `github.com` was blocked. GitHub Actions checked out the PR, merged main revision, and release revision on fresh runners and successfully built and tested the published source.
+
+## Geospatial intelligence milestone (DREAM 1.3.0)
+
+- Added a standard-library-only GeoJSON FeatureCollection importer for node Points and road LineStrings.
+- Node records use the existing ORIGIN / INTERSECTION / SHELTER semantics, demand, and shelter capacity validation.
+- Road features retain their coordinate geometry while being converted into the same undirected, shared-capacity road model used by the core solver.
+- Supports explicit travel_minutes or constant speed_kph. Speed-derived time uses a haversine distance calculation; it is a geometric estimate, not a live traffic estimate.
+- Validates WGS84 longitude/latitude ranges, required properties, node references, duplicate identifiers/roads, finite values, endpoint alignment within 500 metres, duplicate JSON object keys, JSON depth, and input size.
+- Added --geojson input and --export-geojson output. Spatial exports include source points/roads and one route LineString per optimized allocation.
+- Added unit and CLI integration test coverage, synthetic GeoJSON example, format documentation, CMake install support, and Linux/GCC plus Windows/MSVC CI checks.
+- The geographic metadata layer is separate from the optimizer. It does not add a map provider, geocoder, road-network acquisition, live traffic, turn restrictions, hazard model, or operational certification.

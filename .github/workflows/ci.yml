@@ -24,27 +24,112 @@ jobs:
       - name: Build
         run: cmake --build build --parallel 2
 
-      - name: Run unit tests
+      - name: Run unit and CLI integration tests
         run: ctest --test-dir build --output-on-failure
 
       - name: Smoke test command-line interface
         run: |
-          test "$(./build/dream --version)" = "DREAM 1.1.0"
+          test "$(./build/dream --version)" = "DREAM 1.3.0"
           ./build/dream --help
           ./build/dream --scenario examples/demo.dream
+          ./build/dream --scenario examples/demo.dream --validate
+          ./build/dream --scenario examples/demo.dream --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["application"] == "DREAM"; assert d["summary"]["requested_people"] == 200'
+          ./build/dream --geojson examples/demo.geojson --validate
+          ./build/dream --geojson examples/demo.geojson --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["summary"]["requested_people"] == 200; assert d["summary"]["evacuated_people"] == 200'
+          ./build/dream --geojson examples/demo.geojson --export-geojson build/demo-plan.geojson
+          python3 -c 'import json; d=json.load(open("build/demo-plan.geojson", encoding="utf-8")); assert any(f.get("properties", {}).get("kind") == "evacuation_route" for f in d["features"])'
 
+      - name: Verify installable package
+        run: |
+          cmake --install build --prefix "$PWD/stage"
+          test -x stage/bin/dream
+          test -f stage/share/dream/examples/demo.dream
+          test -f stage/share/dream/examples/demo.geojson
+          test -f stage/share/doc/DREAM/DEPLOYMENT.md
+          test -f stage/share/doc/DREAM/GEOJSON_FORMAT.md
+          cpack --config build/CPackConfig.cmake
+          test -f DREAM-1.3.0-Linux-x86_64.tar.gz
+          test -f DREAM-1.3.0-Linux-x86_64.zip
+          tar -tzf DREAM-1.3.0-Linux-x86_64.tar.gz | grep -q "bin/dream"
+          unzip -l DREAM-1.3.0-Linux-x86_64.zip | grep -q "bin/dream"
+
+      - name: Build and smoke-test non-root container
+        run: |
+          docker build --tag dream:ci .
+          test "$(docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:ci --version)" = "DREAM 1.3.0"
+          docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:ci --scenario examples/demo.dream --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["summary"]["evacuated_people"] == 200'
+          docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true dream:ci --geojson examples/demo.geojson --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["summary"]["evacuated_people"] == 200'
+          test "$(docker image inspect dream:ci --format '{{.Config.User}}')" = "10001:10001"
+
+      - name: Publish build packages as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dream-1.3.0-linux-packages
+          path: |
+            DREAM-1.3.0-Linux-x86_64.tar.gz
+            DREAM-1.3.0-Linux-x86_64.zip
+          if-no-files-found: error
+          retention-days: 30
       - name: Smoke test synthetic-grid benchmarks
         run: |
           ./build/dream_benchmark 12 12
           ./build/dream_benchmark 40 40
 
-      - name: Check Python launcher syntax
-        run: python3 -m py_compile main.py
+      - name: Check Python launcher and integration-test syntax
+        run: python3 -m py_compile main.py tests/cli_json_smoke.py
+
+  build-and-test-windows:
+    name: Build and test (Windows / MSVC)
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 2
+
+      - name: Run unit and CLI integration tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Smoke-test CLI and native installation
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'build/Release/dream.exe'
+          $version = & $exe --version
+          if ($LASTEXITCODE -ne 0 -or $version -ne 'DREAM 1.3.0') { throw 'Unexpected DREAM version output.' }
+          & $exe --scenario examples/demo.dream --validate
+          if ($LASTEXITCODE -ne 0) { throw 'Scenario validation failed.' }
+          $jsonText = (& $exe --scenario examples/demo.dream --json | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw 'JSON planning command failed.' }
+          $report = ConvertFrom-Json -InputObject $jsonText
+          if ($report.summary.evacuated_people -ne 200) { throw 'Unexpected evacuation result.' }
+          $geoReportText = (& $exe --geojson examples/demo.geojson --json | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw 'GeoJSON planning command failed.' }
+          $geoReport = ConvertFrom-Json -InputObject $geoReportText
+          if ($geoReport.summary.evacuated_people -ne 200) { throw 'Unexpected GeoJSON evacuation result.' }
+          $geoOutput = Join-Path $PWD 'evacuation-plan.geojson'
+          & $exe --geojson examples/demo.geojson --export-geojson $geoOutput
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $geoOutput)) { throw 'GeoJSON export failed.' }
+          cmake --install build --config Release --prefix "$PWD/stage"
+          if (-not (Test-Path 'stage/bin/dream.exe')) { throw 'Installed executable was not found.' }
+          cpack --config build/CPackConfig.cmake -C Release -G ZIP
+          $package = Get-ChildItem -Filter 'DREAM-1.3.0-Windows-*.zip' | Select-Object -First 1
+          if (-not $package) { throw 'Windows ZIP package was not generated.' }
+      - name: Publish Windows package as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dream-1.3.0-windows-package
+          path: DREAM-1.3.0-Windows-*.zip
+          if-no-files-found: error
+          retention-days: 30
 
   publish-release:
     name: Create backup and release tags
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release:')
-    needs: build-and-test
+    needs: [build-and-test, build-and-test-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -65,7 +150,7 @@ jobs:
             echo "Release commit must use: release: publish DREAM vX.Y.Z" >&2
             exit 1
           fi
-          RELEASE_TAG="${COMMIT_MESSAGE#"${RELEASE_PREFIX}"}"
+          RELEASE_TAG="${COMMIT_MESSAGE#"$RELEASE_PREFIX"}"
           if [[ ! "${RELEASE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid release tag: ${RELEASE_TAG}" >&2
             exit 1
@@ -109,3 +194,23 @@ jobs:
               --title "DREAM ${RELEASE_TAG}" \
               --notes "DREAM release ${RELEASE_TAG}. Includes the tested C++ evacuation optimizer, capacity validation, documentation, automated tests, and CI."
           fi
+
+      - name: Download release packages
+        uses: actions/download-artifact@v4
+        with:
+          name: dream-1.3.0-linux-packages
+          path: release-assets/linux
+
+      - name: Download Windows release package
+        uses: actions/download-artifact@v4
+        with:
+          name: dream-1.3.0-windows-package
+          path: release-assets/windows
+      - name: Attach release packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.create_tags.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "${RELEASE_TAG}" release-assets/linux/* release-assets/windows/* --repo "${REPOSITORY}" --clobber

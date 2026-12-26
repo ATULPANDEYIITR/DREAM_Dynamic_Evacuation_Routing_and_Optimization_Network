@@ -2,12 +2,29 @@
 
 All notable project changes are recorded here.
 
+## [1.3.0] - 2026-12-26
+
+### Added
+- GeoJSON FeatureCollection input for geographic node and road networks, preserving the existing optimization engine.
+- WGS84 longitude/latitude validation, geodesic road-length calculation, endpoint alignment checks, and constant-speed travel-time derivation.
+- GeoJSON plan export containing source nodes, road geometries, and optimized evacuation-route LineStrings.
+- GeoJSON unit tests, CLI integration tests, a synthetic sample network, and a format guide.
+
+### Deployment and quality
+- Versioned the deployable CLI to 1.3.0 and extended Linux/GCC and Windows/MSVC CI to build and exercise the geographic workflow.
+- Added GeoJSON input and route-export checks to install and restricted-container smoke tests.
+
 ## [Unreleased]
 
 ### Added
 
-- Optional synthetic-grid benchmark for separate network construction and optimization timings, with 12-by-12 and 40-by-40 GitHub Actions smoke/scaling runs.
-- CI validation of 4,000-person synthetic cases at both sizes, with zero unserved demand.
+- Machine-readable CLI output through `--json`, with a versioned report contract and JSON Schema.
+- CTest-driven end-to-end CLI checks for JSON serialization, escaped identifiers, scenario paths with spaces, and runtime road closures.
+- A documented output model so plans can be consumed by external tools without changing the dependency-free C++ planning core.
+- Scenario preflight validation with node, road, origin, shelter, and demand summaries.
+- JSON report file export with a guard against overwriting the input scenario.
+- CMake install rules, Release/benchmark presets, CPack ZIP/TGZ packaging, and a non-root container image.
+- CI checks for validation, staged installation, Linux TGZ/ZIP and Windows ZIP packages, restricted container execution, and cross-platform smoke tests.
 
 ## [1.1.0] - 2026-12-22
 
@@ -23,7 +40,7 @@ Released as [DREAM v1.1.0](https://github.com/ATULPANDEYIITR/DREAM_Dynamic_Evacu
 
 ## [1.0.0] - 2026-12-22
 
-Initial functional release. The main-branch release workflow publishes the backup-before-agent tag at the original scaffold commit and the v1.0.0 GitHub release tag after CI passes.
+Initial functional release. The main-branch release workflow publishes the backup-before-agent tag at the original scaffold commit and the v1.0.0 release tag after CI passes.
 
 ### Added
 
